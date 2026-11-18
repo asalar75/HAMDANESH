@@ -8,6 +8,7 @@
 - مستندات پایه: `README.md`, `CLAUDE.md`, `CHANGELOG.md`, `NEXT.md`
 - `docs/SRS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/SECURITY.md`
 - `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/TESTING.md`, `docs/DEPLOYMENT.md`
+- `docs/reports/PHASE-00-REPORT.md` (گزارش نهایی Phase 00)
 
 ### Changed
 - `README.md` از یک عنوان تک‌خطی به README کامل پروژه گسترش یافت (عنوان اصلی حفظ شد).
