@@ -24,5 +24,16 @@
 - `NEXT.md`: محدودهٔ MVP، تصمیم‌های نیازمند تأیید برای Phase 01 (P-02، P-03، P-04، P-05، P-12، P-13)، مرز فازهای 05/06.
 - هیچ قابلیت خارج از MVP حذف نشد؛ فقط اولویت و فاز آن‌ها اصلاح شد. هیچ P-xx تأیید نشد و فناوری‌ها بدون تغییر ماندند.
 
+### Changed — FINAL PHASE 00: ثبت تصمیم‌های قطعی و آماده‌سازی Phase 01 (2026-11-19)
+- `docs/DECISIONS.md`: ثبت نهایی **D-18 تا D-22**؛ D-19 با قاعدهٔ پسوند `_toman`؛ **D-21** (اعلان MVP فقط Inbox درون‌برنامه‌ای؛ Push/SMS پس از MVP)؛ **D-22** (UUIDv4؛ UUIDv7 از تصمیم‌های فعال حذف شد). P-02، P-03، P-04، P-05، P-12 و P-13 به بخش «تأییدشده» با شناسه، تاریخ و دلیل منتقل شد. OQ-08 حل‌شده علامت خورد.
+- `docs/DATABASE.md` (0.3): کلیدها UUIDv4؛ همهٔ ستون‌های مبلغ با پسوند `_toman`؛ جدول `notifications_notifications` (`level`, `dedup_key`, `read_at`)؛ `notifications_preferences`/`notifications_deliveries`/`identity_devices.push_*` علامت 🔜.
+- `docs/API.md` (0.3): فیلدهای `*_toman`؛ endpointهای Inbox درون‌برنامه‌ای (فهرست، unread-count، read، read-all)؛ endpointهای Push/دستگاه علامت 🔜.
+- `docs/SRS.md` (0.3): FR-NTF-01/03/04/05 (Inbox)؛ AC-13 (اعلان) و AC-14 (UUIDv4).
+- `docs/ARCHITECTURE.md` (0.3): §12 معماری اعلان‌ها (پورت `NotificationChannel`، رجیستری کانال‌ها)؛ ابزارهای تأییدشده.
+- `docs/SECURITY.md` (0.2)، `docs/DEPLOYMENT.md` (0.2)، `docs/TESTING.md` (0.2)، `docs/ROADMAP.md` (0.3): هماهنگ‌سازی با تصمیم‌های بالا؛ CI حداقلی Phase 01؛ M5.6 به Inbox تغییر کرد و M5.10 (Push/SMS) پس از MVP افزوده شد.
+- `CLAUDE.md`، `README.md`، `NEXT.md`: به‌روزرسانی؛ NEXT.md برای Phase 01 آماده شد (اجرا نشده؛ نیازمند دستور جدید مالک).
+- `docs/reports/PHASE-00-REPORT.md`: بازنویسی بر اساس وضعیت واقعی.
+- هیچ قابلیت خارج از MVP حذف نشد. OQ-SMS (تحویل OTP ورود) همچنان باز است.
+
 ### Notes
 - هیچ کد اجرایی، دیتابیس واقعی یا سرویس خارجی در این مرحله ایجاد نشد.

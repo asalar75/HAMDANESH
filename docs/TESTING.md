@@ -1,6 +1,6 @@
 # TESTING — راهبرد تست (HamDanesh)
 
-نسخه: 0.1 (Phase 00) · ابزار پایه: Pytest (Backend)، `flutter test`/`integration_test` (Mobile)، Jest/Vitest + Playwright (Admin). این سند راهبرد است؛ هنوز هیچ تستی اجرا نشده زیرا کدی وجود ندارد.
+نسخه: 0.2 (به‌روز طبق D-21، D-22 و P-02، P-03، P-13) · ابزار پایه: Pytest (Backend)، `flutter test`/`integration_test` (Mobile)، Jest/Vitest + Playwright (Admin). این سند راهبرد است؛ هنوز هیچ تستی اجرا نشده زیرا کدی وجود ندارد.
 
 ## 1. اصول
 
@@ -9,7 +9,7 @@
 3. هر باگ تولیدی ⇒ ابتدا تست شکست‌خورده، سپس رفع.
 4. ماژول‌های مالی/رزرو/امنیتی: پوشش بالا + مرور دو نفره + تست خاصیت‌محور.
 5. هیچ داده‌ی واقعی کاربر در تست؛ تولید با factory (`factory_boy`) و داده‌ی ساختگی.
-6. هیچ تست به سرویس خارجی واقعی وصل نمی‌شود؛ Adapterهای Fake (SMS، PSP، Push، Storage، AI).
+6. هیچ تست به سرویس خارجی واقعی وصل نمی‌شود؛ Adapterهای Fake (تحویل OTP، PSP، Storage؛ و پس از MVP: Push/SMS اعلان، AI).
 7. زمان تست‌پذیر: ساعت قابل تزریق (`freezegun`/clock service)؛ همه‌چیز UTC.
 
 ## 2. سطوح تست
@@ -35,6 +35,9 @@
 - **تست قرارداد**: اعتبارسنجی پاسخ‌ها در برابر OpenAPI (`schemathesis` یا معادل) در CI؛ هر تغییر ناسازگار شکست می‌دهد.
 - ماتریس مجوز: برای هر endpoint × هر نقش (guest، client، expert، verifier، moderator، finance، admin) = مجاز/ممنوع مورد انتظار (جدول‌محور، `pytest.mark.parametrize`).
 - Idempotency: همان کلید و بدنه ⇒ پاسخ یکسان و بدون اثر دوم؛ همان کلید بدنهٔ متفاوت ⇒ 422؛ درخواست همزمان ⇒ فقط یک اجرا.
+
+- **اعلان درون‌برنامه‌ای (D-21):** رویداد دامنه ⇒ ردیف Inbox با `kind`/`level`/`created_at`؛ رویداد تکراری ⇒ اعلان تکراری نمی‌سازد (`dedup_key`)؛ `read`/`read-all` Idempotent؛ کاربر فقط اعلان خودش را می‌بیند (IDOR)؛ **تست می‌کند که هیچ Adapter/کانال Push یا SMS در رجیستری MVP ثبت نیست.**
+- **تست ساختاری مدل‌ها:** هر کلید اصلی UUID است و مقدار پیش‌فرض آن UUIDv4 تولید می‌کند (D-22)؛ هر ستون مبلغ `bigint` است و نامش با `_toman` تمام می‌شود (D-19).
 
 ### 2.4 امنیت
 - **خودکار**: ruff/bandit، `pip-audit`، `npm audit`، `gitleaks`، اسکن ایمیج Docker، ZAP baseline علیه محیط staging.
@@ -76,13 +79,17 @@
 | مرحله | ابزار | شرط |
 |---|---|---|
 | lint/format | ruff، mypy (تدریجی) / dart analyze / eslint | بدون خطا |
+| مرز ماژول‌ها | `import-linter` (P-02) | بدون نقض قرارداد |
+| OpenAPI | `drf-spectacular` (P-03): تولید و اعتبارسنجی schema | schema تولید و معتبر |
 | تست واحد + یکپارچگی | pytest + PostgreSQL/Redis سرویس CI | همه سبز |
 | پوشش | coverage.py | حداقل ۸۰٪ کل؛ ۹۰٪ برای `ledger`, `payments`, `booking`, `identity` (اهداف پیشنهادی) |
 | تست قرارداد API | schemathesis | بدون ناسازگاری |
-| امنیت | bandit، pip-audit، gitleaks، trivy | بدون یافتهٔ بحرانی/بالا |
+| امنیت | bandit، **pip-audit**، **gitleaks (`--redact`)**، trivy | بدون یافتهٔ بحرانی/بالا؛ هیچ مقدار رازی در خروجی چاپ نشود |
 | ساخت | Docker build | موفق |
 | مهاجرت | `makemigrations --check` + اجرا از صفر | بدون مهاجرت ناقص |
 | E2E (شبانه) | integration_test/Playwright | سبز یا ثبت تیکت |
+
+**حداقل CI در Phase 01 (P-13):** lint، تست‌های موجود، `pip-audit`، `gitleaks`؛ به‌علاوهٔ `import-linter` و اعتبارسنجی OpenAPI (P-02، P-03). بقیهٔ ردیف‌ها با پیشرفت فازها اضافه می‌شوند.
 
 Pull Request بدون سبز بودن دروازه‌ها ادغام نمی‌شود. روی `main` فقط از طریق PR با تأیید مالک.
 

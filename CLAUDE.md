@@ -27,7 +27,11 @@
 
 - معماری: Modular Monolith. ماژول‌ها فقط از طریق لایهٔ service/public interface یکدیگر را صدا بزنند.
 - زمان: UTC در دیتابیس (`timestamptz`)، نمایش شمسی در کلاینت.
-- شناسه‌ها: UUID.
+- شناسه‌ها: **UUIDv4** (D-22). UUIDv7 استفاده نمی‌شود.
+- پول: عدد صحیح به **تومان** (D-19)؛ نام هر فیلد/ستون مبلغ پسوند `_toman` دارد؛ تبدیل ریال فقط در Adapter درگاه.
+- اعلان‌ها: در MVP فقط Inbox درون‌برنامه‌ای (D-21)؛ Push/SMS پس از MVP.
+- ابزارهای تأییدشده: `import-linter` (P-02)، `drf-spectacular` (P-03)، Celery + Redis (P-04)، monorepo با `backend/ mobile/ admin/ deploy/ docs/` (P-12)، GitHub Actions + `gitleaks` (حالت redact) + `pip-audit` (P-13).
+- محدودهٔ MVP: D-18 در `docs/DECISIONS.md`؛ قابلیت‌های خارج از MVP حذف نمی‌شوند ولی در MVP پیاده‌سازی نمی‌شوند.
 - دسترسی: RBAC (نقش + مجوز)، کنترل در لایهٔ service و نه فقط در view.
 - مالی: جدول‌های دفترکل فقط append؛ اصلاح با تراکنش معکوس؛ حذف ممنوع.
 - پرداخت و رزرو: کلید Idempotency اجباری.

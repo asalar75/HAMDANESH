@@ -1,6 +1,6 @@
 # API — استانداردهای API (HamDanesh)
 
-نسخه: 0.2 (اصلاح طبق D-18 تا D-20) · پیاده‌سازی در Phase 01 به بعد؛ مستند زنده در OpenAPI/Swagger (`/api/v1/schema/`, `/api/v1/docs/`) تولید می‌شود و در صورت اختلاف، OpenAPI تولیدشده مرجع نهایی است و این سند به‌روز می‌شود.
+نسخه: 0.3 (اصلاح طبق D-18 تا D-22) · پیاده‌سازی در Phase 01 به بعد؛ مستند زنده در OpenAPI/Swagger (`/api/v1/schema/`, `/api/v1/docs/`) تولید می‌شود و در صورت اختلاف، OpenAPI تولیدشده مرجع نهایی است و این سند به‌روز می‌شود.
 
 ## 1. اصول
 
@@ -8,7 +8,7 @@
 - نسخه‌بندی در مسیر: `/api/v1/…`. تغییر ناسازگار ⇒ `v2`؛ نسخهٔ قبلی حداقل ۶ ماه فعال و با `Deprecation`/`Sunset` header اعلام می‌شود.
 - نام منابع: اسم جمع، `kebab-case`؛ فیلدهای JSON: `snake_case`؛ شناسه‌ها UUID.
 - همهٔ زمان‌ها: ISO-8601 UTC با پسوند `Z` (مثال `2026-11-19T09:30:00Z`). کلاینت به شمسی تبدیل می‌کند.
-- پول (**D-19**): همهٔ مبالغ **عدد صحیح به تومان** + `currency` (مثال `{"amount": 150000, "currency": "IRT"}`؛ یعنی ۱۵۰٬۰۰۰ تومان)؛ هرگز اعشاری. `IRT` کد داخلی تومان است (غیر ISO 4217؛ OQ-09) و در MVP تنها مقدار مجاز. API هرگز ریال نمی‌پذیرد و برنمی‌گرداند؛ تبدیل ریال/تومان فقط در Adapter درگاه پرداخت است. در OpenAPI توضیح هر فیلد مبلغ باید عبارت «تومان» را داشته باشد.
+- پول (**D-19**): همهٔ مبالغ **عدد صحیح به تومان** هستند و **نام هر فیلد مبلغ پسوند `_toman` دارد** تا واحد بدون ابهام باشد (مثال: `"price_toman": 150000` یعنی ۱۵۰٬۰۰۰ تومان؛ `amount_toman`, `balance_toman`, `fee_toman`)؛ هرگز اعشاری. API هرگز ریال نمی‌پذیرد و برنمی‌گرداند؛ تبدیل ریال/تومان فقط در Adapter درگاه پرداخت است. در OpenAPI توضیح هر فیلد مبلغ باید عبارت «تومان» را داشته باشد و پارامترهای فیلتر/مرتب‌سازی مبلغ هم همین پسوند را دارند (`price_max_toman`, `sort=price_toman`). اینکه فیلد/کد ارز (`currency`، مقدار پیشنهادی `IRT`) هم در پاسخ‌ها بیاید در OQ-09 باز است و تا نهایی‌شدن آن در پاسخ‌ها نیست.
 - **محدودهٔ MVP (D-18):** فقط endpointهای برچسب 🟢 در نسخهٔ اول پیاده‌سازی می‌شوند؛ endpointهای برچسب 🔜 طراحی آینده‌اند و در MVP وجود ندارند (AC-12).
 - مسیر مدیریت: `/api/v1/admin/…` (جدا از API عمومی، مجوزهای جدا).
 - WebSocket: `/ws/v1/…`.
@@ -19,7 +19,7 @@
 |---|---|
 | `Authorization: Bearer <access_token>` | احراز هویت |
 | `Accept-Language: fa` (پیش‌فرض) / `en` | زبان پیام‌های خطا و محتوای کاتالوگ |
-| `Idempotency-Key: <uuid>` | **اجباری** برای `POST` پرداخت، رزرو، برداشت، ثبت پروژه/پیشنهاد، بازپرداخت؛ اختیاری برای سایر `POST`ها |
+| `Idempotency-Key: <uuid>` (UUIDv4) | **اجباری** برای `POST` پرداخت، رزرو، برداشت، ثبت پروژه/پیشنهاد، بازپرداخت؛ اختیاری برای سایر `POST`ها |
 | `X-Request-ID` | شناسهٔ ردیابی (اگر نیامد، سرور می‌سازد و در پاسخ برمی‌گرداند) |
 | `X-App-Platform`, `X-App-Version` | اطلاعات کلاینت (پشتیبانی از ارتقای اجباری) |
 | `RateLimit-Limit/Remaining/Reset`, `Retry-After` | در پاسخ‌های محدودیت نرخ |
@@ -70,7 +70,7 @@
 - پیش‌فرض: **cursor-based** (`?limit=20&cursor=…`)، `limit` پیش‌فرض 20، حداکثر 50 (admin تا 100).
 - پنل مدیریت: `?page=1&page_size=25` + `meta.total` (اجازهٔ count).
 - فیلتر: `?status=confirmed&category_id=…&created_from=2026-11-01T00:00:00Z`.
-- مرتب‌سازی: `?sort=-created_at,price` (پیشوند `-` نزولی). فقط فیلدهای مجاز (whitelist).
+- مرتب‌سازی: `?sort=-created_at,price_toman` (پیشوند `-` نزولی). فقط فیلدهای مجاز (whitelist).
 - جستجوی متنی: `?q=…`.
 
 ## 6. کدهای وضعیت HTTP
@@ -136,12 +136,12 @@ POST /api/v1/auth/otp/verify
 ### 9.2 کاربران و پروفایل 🟢
 - 🔒 `GET /api/v1/me` · `PATCH /api/v1/me`
 - 🔒 `DELETE /api/v1/me` (درخواست غیرفعال‌سازی)
-- 🔒 `GET/PUT /api/v1/me/notification-preferences`
-- 🔒 `POST /api/v1/me/devices` (ثبت push token)
+- 🔜 `GET/PUT /api/v1/me/notification-preferences` (پس از MVP؛ همراه Push/SMS؛ D-21)
+- 🔜 `POST /api/v1/me/devices` (ثبت push token؛ پس از MVP؛ D-21)
 
 ### 9.3 متخصصان و جستجو 🟢
-- `GET /api/v1/experts?q=&category_id=&consultation_type=&price_max=&language=&available_from=&sort=next_available`
-  (در MVP `consultation_type` فقط `text`؛ `sort`: `price`, `-price`, `next_available`. 🔜 پس از MVP: `min_rating` و `sort=-rating_avg`؛ OQ-06)
+- `GET /api/v1/experts?q=&category_id=&consultation_type=&price_max_toman=&language=&available_from=&sort=next_available`
+  (در MVP `consultation_type` فقط `text`؛ `sort`: `price_toman`, `-price_toman`, `next_available`. 🔜 پس از MVP: `min_rating` و `sort=-rating_avg`؛ OQ-06)
 - `GET /api/v1/experts/{slug_or_id}` (فقط `verified` و `is_listed`)
 - `GET /api/v1/experts/{id}/availability?from=…&to=…`
 - 🔜 `GET /api/v1/experts/{id}/reviews` (پس از MVP؛ OQ-06)
@@ -155,7 +155,7 @@ GET /api/v1/experts?q=مشاوره+مالیاتی&sort=next_available&limit=2
   { "id": "…", "slug": "dr-example", "headline": "مشاور مالیاتی",
     "verification_status": "verified",
     "services": [ { "consultation_type": "text", "duration_minutes": 30,
-                    "price": { "amount": 150000, "currency": "IRT" } } ],
+                    "price_toman": 150000 } ],
     "next_available_at": "2026-11-20T06:30:00Z" } ],
   "meta": { "next_cursor": "…", "has_more": true, "limit": 2 } }
 ```
@@ -177,7 +177,7 @@ POST /api/v1/bookings
 Idempotency-Key: 3f0c…
 { "expert_id": "…", "service_id": "…", "starts_at": "2026-11-20T06:30:00Z" }
 → 201 { "data": { "id": "…", "status": "held", "hold_expires_at": "2026-11-19T09:40:00Z",
-         "order_id": "…", "price": { "amount": 150000, "currency": "IRT" } } }
+         "order_id": "…", "price_toman": 150000 } }
 → 409 { "error": { "code": "slot_unavailable", … } }
 ```
 - 🔒 `GET /api/v1/bookings` · `GET /api/v1/bookings/{id}` · `POST /api/v1/bookings/{id}/cancel`
@@ -221,9 +221,29 @@ Idempotency-Key: 3f0c…
 - `GET /api/v1/projects` · 🔒 `POST /api/v1/projects` (Idempotency) · 🔒 `POST /api/v1/projects/{id}/bids` (Idempotency)
 - 🔒 `POST /api/v1/projects/{id}/bids/{bid_id}/accept` · `POST /api/v1/milestones/{id}/submit|accept|reject|dispute`
 
-### 9.10 اعلان (🟢 حداقلی؛ OQ-08) و پشتیبانی (🔜؛ OQ-07)
-- 🔒 `GET /api/v1/notifications` · `POST /api/v1/notifications/read`
-- 🔒 `POST /api/v1/support/tickets` · `GET …` · `POST /api/v1/support/tickets/{id}/messages`
+### 9.10 اعلان درون‌برنامه‌ای (🟢 MVP؛ D-21) و پشتیبانی (🔜؛ OQ-07)
+
+در MVP فقط **Inbox درون‌برنامه‌ای** وجود دارد؛ **Push و SMS در MVP نیستند** و endpoint برای آن‌ها ساخته نمی‌شود (ثبت توکن Push و ترجیحات اعلان 🔜 در §9.2). اعلان‌های حیاتی رزرو و پرداخت با `level=critical` در Inbox نمایش داده می‌شوند.
+
+| متد و مسیر | توضیح |
+|---|---|
+| 🔒 `GET /api/v1/notifications?unread=&level=&kind=&limit=&cursor=` | فهرست Inbox کاربر، جدیدترین اول (cursor)؛ فقط اعلان‌های خود کاربر |
+| 🔒 `GET /api/v1/notifications/unread-count` | `{ "data": { "unread_count": 3, "critical_unread_count": 1 } }` برای نشان (badge) |
+| 🔒 `POST /api/v1/notifications/{id}/read` | علامت‌گذاری خوانده‌شده؛ Idempotent (`read_at` فقط یک‌بار مقدار می‌گیرد) |
+| 🔒 `POST /api/v1/notifications/read-all` | خوانده‌شدن همهٔ اعلان‌ها (با `before` اختیاری، UTC) |
+
+شیء اعلان:
+```json
+{ "id": "…", "kind": "booking.confirmed", "level": "critical",
+  "title": "رزرو شما تأیید شد", "body": "…",
+  "data": { "reference_type": "booking", "reference_id": "…" },
+  "created_at": "2026-11-19T09:30:00Z", "read_at": null }
+```
+- `kind` (نوع)، `created_at` (زمان ایجاد، UTC) و `read_at` (وضعیت خوانده‌شدن؛ `null` = خوانده‌نشده) همیشه در پاسخ‌اند.
+- تحویل در MVP به‌صورت دریافت از سرور (pull) است: هنگام ورود به برنامه/بازگشت به foreground و با `unread-count`. ارسال لحظه‌ای از طریق WebSocket اختیاری و غیرالزامی است.
+- اعلان‌ها توسط رویدادهای دامنه (`booking.confirmed`, `payment.succeeded` و ...) ساخته می‌شوند، نه توسط کلاینت؛ هیچ endpoint ایجاد اعلان وجود ندارد.
+
+🔜 پشتیبانی: `POST /api/v1/support/tickets` · `GET …` · `POST /api/v1/support/tickets/{id}/messages` (پس از MVP؛ OQ-07).
 
 ### 9.11 مدیریت (نمونه) 🟢 هسته / 🔜 نظارت
 🟢 MVP (D-18): `GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}/status`, `POST /api/v1/admin/users/{id}/roles`, `GET /api/v1/admin/experts`, `GET /api/v1/admin/consultations`, `POST /api/v1/admin/consultations/{id}/cancel`, `POST /api/v1/admin/consultations/{id}/dispute-resolution` (perm: `consultations.dispute.resolve`؛ FR-ADM-06)، `GET /api/v1/admin/audit-events`, `GET/POST /api/v1/admin/categories`, `GET /api/v1/admin/reports/finance` (مبالغ تومان) به‌علاوهٔ endpointهای تأیید مدارک (§9.4) و مالی (§9.7).

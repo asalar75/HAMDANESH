@@ -1,6 +1,6 @@
 # DEPLOYMENT — معماری استقرار (HamDanesh)
 
-نسخه: 0.1 (Phase 00) · **این سند فقط طراحی است.** در Phase 00 هیچ سرور، دیتابیس، دامنه، سرویس ابری یا سرویس پولی ایجاد/فعال نشده است. انتخاب محل میزبانی و ارائه‌دهنده‌ها وابسته به تصمیم‌های OQ-HOST، OQ-LEGAL-PRIVACY و OQ-SMS/PSP/PUSH است.
+نسخه: 0.2 (به‌روز طبق D-21 و P-04، P-12، P-13) · **این سند فقط طراحی است.** در Phase 00 هیچ سرور، دیتابیس، دامنه، سرویس ابری یا سرویس پولی ایجاد/فعال نشده است. انتخاب محل میزبانی و ارائه‌دهنده‌ها وابسته به تصمیم‌های OQ-HOST، OQ-LEGAL-PRIVACY و OQ-SMS/PSP/PUSH است.
 
 ## 1. اصول
 
@@ -33,7 +33,8 @@ Internet ─ DNS ─ CDN/WAF (اختیاری) ─ Reverse Proxy (Nginx/Traefik،
 ```
 - WebSocket از همان `api` ASGI سرو می‌شود (sticky لازم نیست چون Redis channel layer).
 - فایل‌های استاتیک ادمین/رسانهٔ عمومی از CDN/آبجکت‌استورج.
-- سرویس‌های خارجی (SMS، PSP، Push، WebRTC، AI) از طریق Adapter؛ در staging با Fake یا sandbox.
+- سرویس‌های خارجی (تحویل OTP، PSP، و پس از MVP: WebRTC، AI، Push/SMS اعلان) از طریق Adapter؛ در staging با Fake یا sandbox. در MVP هیچ Provider اعلان (Push/SMS) مستقر نمی‌شود (D-21).
+- Celery (worker + beat) با Redis (P-04) در Compose/استقرار وجود دارد؛ همهٔ عملیات MVP الزاماً ناهمگام نیستند.
 
 ### الگوی MVP (کم‌هزینه)
 یک (یا دو) ماشین مجازی: Compose/Swarm یا یک خوشهٔ کوچک؛ Postgres و Redis مدیریت‌شده یا کانتینر با ولوم پایدار و پشتیبان بیرونی. افزایش تدریجی: جداسازی DB روی ماشین مجزا → Replica → چند نمونه API → Managed services. تصمیم نهایی پس از OQ-04 و OQ-HOST.
@@ -51,7 +52,7 @@ deploy/
 
 ## 5. پیکربندی و رازها
 
-- متغیرها (نمونهٔ نام‌ها): `DJANGO_SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_PRIVATE`, `S3_BUCKET_PUBLIC`, `JWT_SIGNING_KEY`, `FIELD_ENCRYPTION_KEY`, `SMS_PROVIDER_*`, `PSP_*`, `SENTRY_DSN` (اختیاری).
+- متغیرها (نمونهٔ نام‌ها): `DJANGO_SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_PRIVATE`, `S3_BUCKET_PUBLIC`, `JWT_SIGNING_KEY`, `FIELD_ENCRYPTION_KEY`, `OTP_PROVIDER_*` (OQ-SMS), `PSP_*`, `SENTRY_DSN` (اختیاری).
 - محیط prod: Secret Manager/ابزار مشابه؛ دسترسی حداقلی؛ چرخش دوره‌ای؛ کلید رمزنگاری فیلد جدا از کلید JWT و خارج از دیتابیس.
 - CI: Secrets مخزن GitHub فقط برای مراحل لازم؛ بدون چاپ در لاگ.
 - `DEBUG=False` در staging/prod؛ `ALLOWED_HOSTS` و CORS صریح.
@@ -107,7 +108,7 @@ deploy/
 ## 12. نیازمندی‌های پیش از اولین استقرار واقعی
 
 1. تصمیم OQ-HOST (محل/نوع میزبانی) و بررسی حقوقی داده.
-2. انتخاب ارائه‌دهندهٔ SMS و PSP و تست sandbox.
+2. تصمیم مالک دربارهٔ کانال تحویل OTP (OQ-SMS) و انتخاب PSP و تست sandbox.
 3. دامنه و گواهی TLS.
 4. پشتیبان و تست بازیابی موفق.
 5. تست نفوذ و رفع یافته‌ها (Phase 12).

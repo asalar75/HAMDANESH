@@ -1,6 +1,6 @@
 # ARCHITECTURE — معماری HamDanesh
 
-نسخه: 0.2 (اصلاح طبق D-18 تا D-20) · این سند فناوری‌های تعیین‌شده را تغییر نمی‌دهد؛ پیشنهادهای جدید در `DECISIONS.md` ثبت می‌شوند.
+نسخه: 0.3 (اصلاح طبق D-18 تا D-22 و تأیید P-02، P-03، P-04، P-05، P-12، P-13) · این سند فناوری‌های تعیین‌شده را تغییر نمی‌دهد؛ پیشنهادهای جدید در `DECISIONS.md` ثبت می‌شوند.
 
 > **معماری بلندمدت کامل حفظ شده است.** ستون «فاز» در جدول ماژول‌ها نشان می‌دهد کدام ماژول‌ها در MVP (D-18) پیاده‌سازی می‌شوند و کدام به فاز بعد موکول‌اند. ماژول خارج از MVP در MVP پیاده‌سازی نمی‌شود، اما جایگاه، مرز و وابستگی آن در این سند ثابت می‌ماند.
 
@@ -38,7 +38,8 @@
          ▲
  Background workers (همان کد، پروسهٔ جدا): اعلان، تسویه، reconciliation، ایندکس، پاک‌سازی
          │
- Adapters (خارجی، غیرفعال در Phase 00): SMS/OTP، PSP، Push، Video/Voice (WebRTC)، AI
+ Adapters (خارجی، غیرفعال در Phase 00): تحویل OTP (OQ-SMS)، PSP، Video/Voice (WebRTC)، AI
+   (پس از MVP: Providerهای Push/SMS اعلان؛ D-21)
 ```
 
 ## 3. ماژول‌ها و مسئولیت‌ها
@@ -59,7 +60,7 @@
 | `payments` | سفارش، پرداخت، بازپرداخت، PSP Adapter | identity, ledger, wallet, common(contracts) | MVP (06) |
 | `ledger` | دفترکل دوطرفه، فقط-افزودنی | common | MVP (06) |
 | `wallet` | کیف پول، برداشت/تسویه | ledger, identity | MVP (06) |
-| `notifications` | اعلان‌ها (حداقلی در MVP؛ OQ-08)، ترجیحات پیشرفته پس از MVP | identity | MVP حداقلی (05) |
+| `notifications` | Inbox اعلان درون‌برنامه‌ای (MVP؛ D-21) + پورت کانال‌ها؛ Providerهای Push/SMS و ترجیحات پس از MVP | identity | MVP: فقط Inbox (05) |
 | `audit` | audit log و رویدادهای امنیتی | common | MVP (02) |
 | `search` | ایندکس و جستجوی متخصص (محتوا پس از MVP) | experts, catalog | MVP (04) |
 | `adminapi` | endpointهای مخصوص پنل ادمین (aggregate) | همهٔ ماژول‌ها (فقط خواندنی از service) | MVP هسته (03–06، 11) |
@@ -79,7 +80,7 @@
 - ورود (import) مستقیم مدل ماژول دیگر ممنوع؛ فقط `module.services` / `module.selectors` / `module.events`.
 - کلید خارجی دیتابیسی بین ماژول‌ها مجاز است (یکپارچگی)، اما دسترسی ORM از طریق service انجام می‌شود.
 - وابستگی چرخه‌ای ممنوع؛ ارتباط معکوس با **رویداد دامنه** (domain event) و الگوی outbox.
-- ابزار اجرای قاعده: `import-linter` (پیشنهاد؛ DECISIONS).
+- ابزار اجرای قاعده: `import-linter` در CI (**تأییدشده، P-02**). قراردادهای مرز (contracts) در پیکربندی `import-linter` تعریف می‌شوند و نقض آن‌ها CI را شکست می‌دهد.
 - تراکنش مالی فقط از `ledger.services` نوشته می‌شود.
 
 ## 4. ساختار Backend (پیشنهادی)
@@ -142,13 +143,13 @@ admin/
 ## 7. ارتباطات و الگوهای کلیدی
 
 ### 7.1 API
-REST تحت `/api/v1`، مستند با OpenAPI (drf-spectacular، پیشنهاد). جزئیات در `API.md`.
+REST تحت `/api/v1`، مستند با OpenAPI تولیدشده توسط `drf-spectacular` (**تأییدشده، P-03**)؛ schema در CI تولید و اعتبارسنجی می‌شود. جزئیات در `API.md`.
 
 ### 7.2 بلادرنگ
 Django Channels + Redis channel layer؛ احراز هویت WebSocket با توکن کوتاه‌مدت؛ پیام‌ها ابتدا در DB ذخیره، سپس منتشر می‌شوند (ذخیره‌-سپس-پخش) تا از دست رفتن پیام رخ ندهد؛ کلاینت با `last_seq` همگام‌سازی می‌کند.
 
 ### 7.3 کارهای پس‌زمینه و رویداد
-Redis به‌عنوان صف. کارگر (worker) پیشنهادی: Celery (افزودنی نسبت به فهرست اولیه → DECISIONS: P-04). الگوی **Transactional Outbox**: رویداد در همان تراکنش DB ثبت و بعداً منتشر می‌شود.
+Redis به‌عنوان broker/صف. کارگر (worker): **Celery** (**تأییدشده، P-04**؛ افزودنی نسبت به فهرست اولیه با تأیید صریح مالک). Celery و Redis به‌صورت **زیرساخت قابل‌استفاده** فراهم می‌شوند؛ لازم نیست همهٔ عملیات MVP از ابتدا ناهمگام باشند و کار فقط وقتی به Celery سپرده می‌شود که لازم باشد (مثلاً انقضای hold رزرو، یادآوری‌ها، انتشار outbox، reconciliation). الگوی **Transactional Outbox**: رویداد در همان تراکنش DB ثبت و بعداً منتشر می‌شود.
 
 ### 7.4 Idempotency
 جدول `idempotency_keys` (کلید + کاربر + مسیر + هش بدنه + پاسخ ذخیره‌شده). هدر `Idempotency-Key` برای POST پرداخت/رزرو/برداشت/ثبت پروژه اجباری. کلید تکراری با بدنهٔ متفاوت → 422.
@@ -180,7 +181,7 @@ S3-compatible با دو bucket منطقی: `private` (مدارک، قراردا�
 
 ## 9. وابستگی‌های خارجی (همه غیرفعال در Phase 00)
 
-SMS/OTP، PSP، Push، WebRTC/Media server، ذخیره‌ساز S3، ایمیل (اختیاری)، AI. هرکدام پشت یک interface (Adapter) با پیاده‌سازی Fake برای تست. انتخاب ارائه‌دهنده‌ها در DECISIONS (سؤالات حل‌نشده) است.
+تحویل OTP (OQ-SMS)، PSP، WebRTC/Media server (پس از MVP)، ذخیره‌ساز S3، AI (پس از MVP). **Push و SMS اعلان در MVP وجود ندارند** (D-21) و در فازهای بعد به‌صورت Provider به پورت کانال‌های اعلان (§12) افزوده می‌شوند. هر وابستگی خارجی پشت یک interface (Adapter) با پیاده‌سازی Fake برای تست است. انتخاب ارائه‌دهنده‌ها در DECISIONS (سؤالات حل‌نشده) است.
 
 ## 10. نمودار وابستگی ماژول‌ها (خلاصه)
 
@@ -256,3 +257,23 @@ experts/catalog ─ search [MVP] ; social ─ search/ai [پس از MVP]
 3. مبلغ رویداد با snapshot قیمت نمی‌خواند ⇒ رزرو تأیید نمی‌شود و رخداد امنیتی ثبت می‌شود.
 4. `booking.cancelled` با `refund_percent` = 0 تا 100 ⇒ نتیجهٔ بازپرداخت درست و بدون ریال/تومان اشتباه.
 5. اختلاف در پنجرهٔ اعتراض ⇒ آزادسازی انجام نمی‌شود تا `dispute.resolved`.
+
+## 12. معماری اعلان‌ها (D-21)
+
+**MVP:** فقط **Inbox درون‌برنامه‌ای**. Push و SMS پیاده‌سازی نمی‌شوند، ولی معماری افزودن Provider را حفظ می‌کند.
+
+### 12.1 اجزا
+- **`notifications.services.notify(user_id, kind, level, title, body, data, dedup_key)`**: تنها نقطهٔ ایجاد اعلان؛ یک ردیف در `notifications_notifications` می‌نویسد (Idempotent با `dedup_key`).
+- **مصرف‌کنندهٔ رویدادها**: اعلان‌ها از رویدادهای دامنه (outbox) ساخته می‌شوند: `booking.confirmed`، `booking.expired`، `payment.succeeded`، `payment.failed`، `refund.processed`، `consultation.*` و ... (§11.3). ماژول‌های دیگر `notifications` را import نمی‌کنند؛ فقط رویداد منتشر می‌کنند.
+- **پورت کانال‌ها** `NotificationChannel` (Protocol): `send(notification, recipient) -> DeliveryResult`. **در MVP فقط کانال درون‌برنامه‌ای** (نوشتن Inbox) ثبت می‌شود؛ هیچ Adapter برای Push/SMS ساخته یا ثبت نمی‌شود.
+- **رجیستری کانال‌ها**: پیکربندی‌محور (`NOTIFICATION_CHANNELS`)؛ در MVP فقط `inapp`.
+
+### 12.2 افزودن Provider در آینده (پس از MVP)
+افزودن `PushChannel`/`SmsChannel` فقط شامل: پیاده‌سازی پورت، افزودن جدول‌های `notifications_deliveries` و `notifications_preferences` و ستون‌های `identity_devices.push_*`، ثبت در رجیستری، و کار Celery برای ارسال/retry است؛ منطق دامنه و رویدادها تغییر نمی‌کنند. انتخاب ارائه‌دهنده در OQ-PUSH/OQ-SMS.
+
+### 12.3 قواعد
+1. اعلان‌های حیاتی رزرو و پرداخت (`level=critical`) همیشه در Inbox ایجاد می‌شوند.
+2. هر اعلان نوع (`kind`)، زمان ایجاد و وضعیت خوانده‌شدن (`read_at`) دارد.
+3. اعلان داده‌ی حساس (مدارک، شماره حساب، متن مشاوره) نمی‌گیرد؛ فقط ارجاع.
+4. تحویل OTP ورود به این معماری اعلان تعلق ندارد؛ پورت جداگانهٔ احراز هویت است (OQ-SMS).
+

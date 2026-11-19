@@ -1,6 +1,6 @@
 # ROADMAP — نقشهٔ راه توسعه (HamDanesh)
 
-نسخه: 0.2 (اصلاح طبق D-18 تا D-20) · هر فاز در شاخهٔ مستقل `hamdanesh-phase-NN` انجام می‌شود، با تأیید مالک بسته می‌شود و `NEXT.md` پس از هر فاز به‌روز می‌شود. برآورد زمان عمداً ذکر نشده (نیازمند اندازه‌گیری سرعت تیم پس از Phase 01).
+نسخه: 0.3 (اصلاح طبق D-18 تا D-22 و تأیید P-02، P-03، P-04، P-05، P-12، P-13) · هر فاز در شاخهٔ مستقل `hamdanesh-phase-NN` انجام می‌شود، با تأیید مالک بسته می‌شود و `NEXT.md` پس از هر فاز به‌روز می‌شود. برآورد زمان عمداً ذکر نشده (نیازمند اندازه‌گیری سرعت تیم پس از Phase 01).
 
 ## اصول تقسیم‌بندی
 
@@ -83,16 +83,16 @@
 **وابستگی:** 00.
 **Milestones:**
 - M1.1 اسکلت پروژه Django (`config/`, `apps/common`)، تنظیمات چندمحیطی، `pyproject`، lint/format (ruff، black/ruff-format)، pre-commit.
-- M1.2 Docker/Compose توسعه (app، postgres، redis، minio)، `.env.example`.
-- M1.3 مدل پایه (UUID، timestamps)، افزونه‌های PG، مهاجرت اول، قراردادهای نام‌گذاری.
-- M1.4 پایهٔ API: DRF، OpenAPI، قالب خطا، صفحه‌بندی، `X-Request-ID`، health endpointها.
-- M1.5 Idempotency و outbox (`common_*`) + تست‌ها.
-- M1.6 CI (GitHub Actions): lint، تست، اسکن راز/وابستگی، build Docker.
-**معیار پذیرش:** `docker compose up` اجرا؛ `/health/ready` سالم؛ تست‌ها سبز در CI؛ مهاجرت‌ها از صفر اجرا؛ هیچ راز در مخزن؛ import-linter (در صورت تأیید P-02) فعال.
+- M1.2 Docker/Compose توسعه (app، **celery worker/beat**، postgres، redis، minio)، `.env.example`؛ ساختار monorepo (P-12): `backend/`، `mobile/`، `admin/`، `deploy/`، `docs/`.
+- M1.3 مدل پایه (**UUIDv4** طبق D-22، timestamps)، افزونه‌های PG، مهاجرت اول، قراردادهای نام‌گذاری (از جمله پسوند `_toman` برای ستون‌های مبلغ؛ D-19).
+- M1.4 پایهٔ API: DRF، OpenAPI با **drf-spectacular** (P-03؛ تولید و اعتبارسنجی schema)، قالب خطا، صفحه‌بندی، `X-Request-ID`، health endpointها؛ نوع/قالب مبلغ تومان (D-19).
+- M1.5 Idempotency و outbox (`common_*`) + تست‌ها؛ **Celery با Redis** (P-04) به‌عنوان زیرساخت قابل‌استفاده (تنظیمات، worker، یک task نمونه/health)؛ لازم نیست عملیات MVP همه ناهمگام باشند.
+- M1.6 CI (GitHub Actions؛ P-13): lint، تست‌های موجود، `pip-audit`، `gitleaks` (حالت redact)، **import-linter** (P-02)، اعتبارسنجی OpenAPI (P-03)، build Docker.
+**معیار پذیرش:** `docker compose up` اجرا؛ `/health/ready` سالم؛ تست‌ها سبز در CI؛ مهاجرت‌ها از صفر اجرا؛ هیچ راز در مخزن و هیچ مقدار رازی در خروجی CI؛ `import-linter` و اعتبارسنجی OpenAPI در CI فعال؛ همهٔ PKها UUIDv4؛ worker Celery بالا می‌آید.
 
 ## Phase 02 — احراز هویت، کاربران، نقش‌ها
 **وابستگی:** 01.
-**Milestones:** M2.1 مدل `identity_*` · M2.2 OTP (با Adapter Fake SMS) و rate limit · M2.3 نشست/refresh rotation · M2.4 `rbac_*` و seed نقش‌ها/مجوزها · M2.5 `audit_*` پایه · M2.6 پروفایل کاربر (`/me`) · M2.7 اسکلت Flutter (RTL، تم، login) · M2.8 اسکلت Admin (ورود، کاربران).
+**Milestones:** M2.1 مدل `identity_*` · M2.2 OTP (با Adapter Fake برای تحویل کد؛ ارائه‌دهندهٔ واقعی پس از تصمیم OQ-SMS) و rate limit · M2.3 نشست/refresh rotation · M2.4 `rbac_*` و seed نقش‌ها/مجوزها · M2.5 `audit_*` پایه · M2.6 پروفایل کاربر (`/me`) · M2.7 اسکلت Flutter (RTL، تم، login) · M2.8 اسکلت Admin (ورود، کاربران).
 **معیار پذیرش:** AC-01، AC-09؛ تست IDOR/permission؛ reuse refresh ابطال می‌شود؛ OTP هش‌شده.
 
 ## Phase 03 — پروفایل متخصصان و مدارک
@@ -113,10 +113,11 @@
 - M5.3 **قرارداد پرداخت**: `PaymentsPort` + DTO + طرح رویدادها در `common/contracts`، `FakePaymentsAdapter` (فقط dev/test)، `order_id` بدون FK، snapshot قیمت به تومان
 - M5.4 چرخهٔ مشاوره (state machine + history) و واکنش به رویدادهای پرداخت
 - M5.5 `messaging` متنی: REST + Channels
-- M5.6 اعلان‌های حداقلی رزرو/مشاوره (OQ-08)
+- M5.6 **Inbox اعلان درون‌برنامه‌ای** (D-21): `notifications_notifications`، API §9.10، مصرف رویدادهای رزرو/مشاوره/پرداخت، پورت کانال‌ها؛ **بدون Push/SMS**
 - M5.7 مدیریت مشاوره‌ها در Admin (FR-ADM-06: مشاهده، لغو اجباری، رسیدگی به اختلاف)
 - M5.8 Flutter: درخواست مشاوره، رزرو و چت متنی
 - *(پس از MVP)* M5.9 صوت/تصویر WebRTC بعد از تصمیم OQ-RTC
+- *(پس از MVP)* M5.10 Providerهای Push/SMS اعلان، `notifications_deliveries`/`notifications_preferences` (D-21؛ OQ-PUSH، OQ-SMS)
 **معیار پذیرش:** AC-04؛ تست همزمانی رزرو؛ رزرو فقط با رویداد `payment.succeeded` تأیید می‌شود؛ انقضای hold اسلات را آزاد می‌کند؛ همگام‌سازی پیام بعد از قطع اتصال بدون گم‌شدن/تکرار؛ `client_msg_id` Idempotent؛ تست‌های قرارداد سبز با Fake؛ هیچ جدول/کد مالی در این فاز نیست.
 
 ## Phase 06 — دفترکل، پرداخت واقعی، کیف پول، کمیسیون، بازپرداخت، تسویه (MVP)
@@ -175,6 +176,6 @@
 | ناهماهنگی واحد پول (ریال/تومان) | D-19: تومان صحیح داخلی؛ تبدیل فقط در Adapter درگاه؛ تست واحد؛ بررسی قرارداد درگاه (OQ-PSP-UNIT) |
 | انتشار ناقص پرداخت در فاز 05 | مرز 05/06 و تست‌های قرارداد (P-17) |
 | ابهام قوانین/مجوزها | شروع بررسی حقوقی موازی از Phase 01؛ ثبت در DECISIONS |
-| دسترسی به سرویس‌های خارجی (SMS/Push/PSP/WebRTC) | Adapter + Fake؛ انتخاب پس از آزمون در شرایط واقعی |
+| دسترسی به سرویس‌های خارجی (تحویل OTP/PSP؛ پس از MVP: Push/SMS/WebRTC) | Adapter + Fake؛ انتخاب پس از آزمون در شرایط واقعی |
 | پیچیدگی مالی | Phase مستقل، TDD، property-based test، مرور دو نفره |
 | محدودیت منابع (MVP کم‌هزینه) | مونولیت، کنترل دامنه، ویژگی‌های S/L به بعد |
