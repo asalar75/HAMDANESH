@@ -1,0 +1,52 @@
+# CHANGELOG
+
+قالب بر پایهٔ [Keep a Changelog](https://keepachangelog.com/) است. تاریخ‌ها به‌صورت UTC/میلادی ثبت می‌شوند.
+
+## [Unreleased]
+
+### Added — Phase 00 (2026-11-19)
+- مستندات پایه: `README.md`, `CLAUDE.md`, `CHANGELOG.md`, `NEXT.md`
+- `docs/SRS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/SECURITY.md`
+- `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/TESTING.md`, `docs/DEPLOYMENT.md`
+- `docs/reports/PHASE-00-REPORT.md` (گزارش نهایی Phase 00)
+
+### Changed
+- `README.md` از یک عنوان تک‌خطی به README کامل پروژه گسترش یافت (عنوان اصلی حفظ شد).
+
+### Changed — اصلاح مستندات Phase 00 طبق تصمیم‌های جدید مالک (2026-11-19)
+- `docs/DECISIONS.md`: ثبت **D-18** (محدودهٔ MVP)، **D-19** (واحد پول: تومان)، **D-20** (بازار پروژه‌ها در MVP فعال نمی‌شود)؛ OQ-02، OQ-03 و OQ-05 حل‌شده علامت خورد (حذف نشد)؛ افزودن P-17 (مرز فاز 05/06) و OQ-06 تا OQ-09 و OQ-PSP-UNIT.
+- `docs/SRS.md` (0.2): بخش 1.1 محدودهٔ MVP؛ اولویت‌ها (M/S) با D-18 هماهنگ شد؛ FR-PAY-10، FR-ADM-06، NFR-MONEY-01، AC-11، AC-12.
+- `docs/ROADMAP.md` (0.2): تفکیک فازهای MVP/پس از MVP؛ جدول مرز مسئولیت فازهای 05 و 06؛ Phase 05 و 06 بازنویسی؛ Phase 11 به بخش MVP و پس‌ازMVP تقسیم شد؛ وابستگی دوری برطرف شد (جهت 06 → 05).
+- `docs/ARCHITECTURE.md` (0.2): ستون فاز برای ماژول‌ها؛ `booking`/`consultations` فقط به `common/contracts` وابسته‌اند؛ §7.5 قاعدهٔ تومان؛ §11 قرارداد پرداخت.
+- `docs/DATABASE.md` (0.2): واحد پول تومان (`currency` = `IRT` — *وضعیت در زمان ثبت؛ بعداً با ورودی «اصلاح یافته‌های بازبینی» زیر جایگزین شد: IRT تأییدنشده است*)؛ نقشهٔ MVP؛ علامت 🔜 برای ماژول‌های آینده؛ `order_id` بدون FK تا فاز 06.
+- `docs/API.md` (0.2): مبالغ تومان؛ برچسب 🟢 MVP / 🔜 پس از MVP؛ endpointهای ادمین مشاوره.
+- `docs/TESTING.md`: تست‌های واحد تبدیل درگاه و تست‌های قرارداد پرداخت.
+- `NEXT.md`: محدودهٔ MVP، تصمیم‌های نیازمند تأیید برای Phase 01 (P-02، P-03، P-04، P-05، P-12، P-13)، مرز فازهای 05/06.
+- هیچ قابلیت خارج از MVP حذف نشد؛ فقط اولویت و فاز آن‌ها اصلاح شد. هیچ P-xx تأیید نشد و فناوری‌ها بدون تغییر ماندند. *(وضعیت در زمان ثبت؛ بعداً با ورودی «FINAL PHASE 00» زیر اصلاح شد: P-02/03/04/05/12/13 تأیید شدند.)*
+
+### Changed — FINAL PHASE 00: ثبت تصمیم‌های قطعی و آماده‌سازی Phase 01 (2026-11-19)
+- `docs/DECISIONS.md`: ثبت نهایی **D-18 تا D-22**؛ D-19 با قاعدهٔ پسوند `_toman`؛ **D-21** (اعلان MVP فقط Inbox درون‌برنامه‌ای؛ Push/SMS پس از MVP)؛ **D-22** (UUIDv4؛ UUIDv7 از تصمیم‌های فعال حذف شد). P-02، P-03، P-04، P-05، P-12 و P-13 به بخش «تأییدشده» با شناسه، تاریخ و دلیل منتقل شد. OQ-08 حل‌شده علامت خورد.
+- `docs/DATABASE.md` (0.3): کلیدها UUIDv4؛ همهٔ ستون‌های مبلغ با پسوند `_toman`؛ جدول `notifications_notifications` (`level`, `dedup_key`, `read_at`)؛ `notifications_preferences`/`notifications_deliveries`/`identity_devices.push_*` علامت 🔜.
+- `docs/API.md` (0.3): فیلدهای `*_toman`؛ endpointهای Inbox درون‌برنامه‌ای (فهرست، unread-count، read، read-all)؛ endpointهای Push/دستگاه علامت 🔜.
+- `docs/SRS.md` (0.3): FR-NTF-01/03/04/05 (Inbox)؛ AC-13 (اعلان) و AC-14 (UUIDv4).
+- `docs/ARCHITECTURE.md` (0.3): §12 معماری اعلان‌ها (پورت `NotificationChannel`، رجیستری کانال‌ها)؛ ابزارهای تأییدشده.
+- `docs/SECURITY.md` (0.2)، `docs/DEPLOYMENT.md` (0.2)، `docs/TESTING.md` (0.2)، `docs/ROADMAP.md` (0.3): هماهنگ‌سازی با تصمیم‌های بالا؛ CI حداقلی Phase 01؛ M5.6 به Inbox تغییر کرد و M5.10 (Push/SMS) پس از MVP افزوده شد.
+- `CLAUDE.md`، `README.md`، `NEXT.md`: به‌روزرسانی؛ NEXT.md برای Phase 01 آماده شد (اجرا نشده؛ نیازمند دستور جدید مالک).
+- `docs/reports/PHASE-00-REPORT.md`: بازنویسی بر اساس وضعیت واقعی.
+- هیچ قابلیت خارج از MVP حذف نشد. OQ-SMS (تحویل OTP ورود) همچنان باز است.
+
+### Changed — اصلاح یافته‌های بازبینی نهایی (2026-11-19)
+- OQ-09 باز ماند: کد ارز `IRT` تأییدنشده است و D-19 فقط تومان صحیح و `_toman` را قطعی می‌کند. در `docs/DATABASE.md` قید `CHECK (currency='IRT')` و default قطعی حذف و به‌عنوان تصمیم معلق مستند شد؛ `docs/API.md` همچنان `currency` منتشر نمی‌کند. این ورودی هر اشارهٔ قدیمی به `IRT` به‌عنوان مقدار قطعی را جایگزین می‌کند.
+- `docs/reports/PHASE-00-REPORT.md` مستقل و ممیزی‌پذیر بازنویسی شد (جدول PASS/FAIL/NOT RUN با روش بررسی).
+- ورودی‌های قدیمی همین فایل با برچسب «وضعیت در زمان ثبت» علامت خوردند؛ تاریخچه حذف نشد.
+- `docs/prompts/` فقط دستورهای مالک است، نه سند محصولی.
+
+### Changed — پیگیری نهایی ممیزی (2026-11-19)
+- ستون `currency`: فهرست دقیق ۱۸ جدول (۱۱ MVP + ۷ آینده)؛ ردیف‌ها در DATABASE «⏸ معلق OQ-09» شد؛ سه گزینه (A حذف موقت، B nullable، C توقف) با پیامد در `NEXT.md` §3.5 ثبت شد؛ هیچ‌کدام انتخاب نشد.
+- `docs/qa/PHASE-00-QC.md`: روش بازتولید بررسی‌ها (اسکریپت به‌صورت متن، نه فایل اجرایی)؛ گزارش با تنزل موارد بدون شاهد به NOT VERIFIED بازنویسی شد.
+
+### Changed — تصمیم مالک دربارهٔ ستون currency (D-23؛ 2026-11-19)
+- **D-23 (Approved، گزینه A):** ستون `currency` از ۱۱ جدول MVP در `docs/DATABASE.md` حذف شد؛ UQهای `ledger_accounts` و `wallet_wallets` و ارجاع‌های inline (`payments_refunds`, `payments_invoices`) و توضیح ترازبندی دفترکل بدون `currency` شد. ۷ جدول آینده و OQ-09 (کد ارز، `IRT` تأییدنشده) بدون تغییر باز ماندند. D-19 بدون تغییر. `NEXT.md` §3.5 به «تصمیم گرفته‌شده» تغییر کرد (این ورودی ورودی قبلی «پیگیری نهایی ممیزی» دربارهٔ گزینه‌های A/B/C و برچسب «⏸ معلق» را برای ۱۱ جدول MVP جایگزین می‌کند).
+
+### Notes
+- هیچ کد اجرایی، دیتابیس واقعی یا سرویس خارجی در این مرحله ایجاد نشد.
