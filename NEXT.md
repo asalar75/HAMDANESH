@@ -54,6 +54,17 @@ Phase 00: ۱۳ فایل مستند (README، CLAUDE، CHANGELOG، NEXT و ۹ ف�
 | سایر | OQ-PUSH، OQ-RTC، OQ-AI، OQ-ORG، OQ-REG، OQ-MON، OQ-BRAND، OQ-STORE، OQ-IDV، OQ-LEGAL-CONTENT: پس از MVP/بعداً؛ فهرست کامل در `docs/DECISIONS.md` |
 | حل‌شده | OQ-02، OQ-03، OQ-05، OQ-08 (و D-18..D-22، P-02/03/04/05/12/13) |
 
+### 3.5 OQ-09 — ستون `currency`: گزینه‌های نیازمند انتخاب مالک (تصمیم نشده)
+۱۸ جدول ستون `currency` دارند: ۱۱ جدول MVP (experts_services، booking_bookings، consultations_consultations، payments_orders/payments/refunds/invoices، ledger_accounts/lines، wallet_wallets/withdrawal_requests) و ۷ جدول آینده 🔜. UQ دو جدول (`ledger_accounts`, `wallet_wallets`) و CHECK برابری ارز در `ledger_lines` هم به آن وابسته‌اند. ستون NOT NULL بدون مقدار قطعی در پیاده‌سازی مبهم است.
+
+| گزینه | شرح | پیامد | جداول متأثر |
+|---|---|---|---|
+| A (پیشنهاد دستیار) | حذف موقت ستون از مدل MVP؛ واحد را `_toman` تعیین می‌کند؛ بازگشت ستون با مهاجرت هنگام چندارزی شدن | ساده‌ترین؛ UQها بدون `currency`؛ مهاجرت بعدی روی جدول‌های مالی append-only نیازمند مراقبت | ۱۱ (+۷ آینده بی‌اثر) |
+| B | nullable موقت تا تصمیم | UQ با NULL رفتار ضعیف دارد؛ نگهبان واحد عملاً بی‌اثر؛ بدهی مهاجرت | ۱۱ |
+| C | توقف طراحی نهایی جداول مالی تا تصمیم | مانع نهایی‌شدن Phase 03 (`experts_services`) و فازهای 05/06 | ۱۱ |
+
+هیچ‌کدام تصمیم قطعی نیست؛ `IRT` تأییدنشده است. **منتظر انتخاب مالک.**
+
 ## 4. مرحلهٔ بعد: Phase 01 — زیرساخت Backend، تنظیمات، Docker و دیتابیس
 
 **پیش‌شرط شروع:** تأیید مالک روی Phase 00 (ادغام PR #1) و **دستور صریح و جدید او برای شروع Phase 01**. تصمیم‌های فنی لازم (P-02/03/04/05/12/13) تأیید شده‌اند. این فاز هنوز اجرا نشده است.
