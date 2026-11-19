@@ -11,7 +11,7 @@
 | نام جدول | `<module>_<entity_plural>` با `snake_case` (با `Meta.db_table` تنظیم شود). مثال: `identity_users` |
 | کلید اصلی (**D-22**) | `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` — **UUIDv4** (تابع داخلی PostgreSQL ≥ 13). در Django: `id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)`؛ هر دو روش UUIDv4 تولید می‌کنند و یکی از آن‌ها (نه ترکیب) در مدل پایه انتخاب می‌شود. شناسه‌های تولیدشده در کلاینت (`client_msg_id`, `Idempotency-Key`) نیز UUIDv4 توصیه می‌شوند |
 | زمان | همه `timestamptz` به UTC. نام‌گذاری: `created_at`, `updated_at`, `*_at`. هیچ `timestamp` بدون منطقه |
-| پول (**D-19**) | هر ستون مبلغ **عدد صحیح (`bigint`) به تومان** است و نامش **پسوند `_toman`** دارد (مثل `price_toman`, `amount_toman`, `cached_balance_toman`)؛ ستون مبلغ بدون این پسوند مجاز نیست (تست ساختاری مدل‌ها این را بررسی می‌کند). هرگز float و هرگز ریال. ستون `currency char(3) NOT NULL` به‌عنوان محافظ داخلی باقی است؛ در MVP فقط `IRT` (کد داخلی تومان؛ غیر ISO 4217؛ مقدار نهایی در OQ-09) با `CHECK (currency = 'IRT')` تا اختلاط واحد ممکن نباشد. تبدیل ریال/تومان فقط در Adapter درگاه (`ARCHITECTURE.md` §7.5) |
+| پول (**D-19**) | هر ستون مبلغ **عدد صحیح (`bigint`) به تومان** است و نامش **پسوند `_toman`** دارد (مثل `price_toman`, `amount_toman`, `cached_balance_toman`)؛ ستون مبلغ بدون این پسوند مجاز نیست (تست ساختاری مدل‌ها این را بررسی می‌کند). هرگز float و هرگز ریال. ستون `currency char(3)` به‌عنوان محافظ داخلی در طرح آمده، اما **کد ارز، مقدار پیش‌فرض و قید CHECK آن تصمیم معلق (OQ-09) است و هنوز قطعی نشده**؛ D-19 فقط تومان صحیح و پسوند `_toman` را قطعی می‌کند و مقدار `IRT` صرفاً **پیشنهادی و تأییدنشده** است (ISO 4217 فقط `IRR` دارد). تا تصمیم مالک، هیچ مقدار/قید ارزی در مهاجرت‌ها قطعی نمی‌شود. تبدیل ریال/تومان فقط در Adapter درگاه (`ARCHITECTURE.md` §7.5) |
 | Enum | `varchar` + `CHECK (col IN (...))` (و `TextChoices` در Django) نه enum بومی PG (مهاجرت ساده‌تر) |
 | حذف نرم | `deleted_at timestamptz NULL` فقط برای داده‌های غیرمالی؛ جدول‌های مالی/audit هرگز حذف نمی‌شوند |
 | FK | `ON DELETE RESTRICT` به‌صورت پیش‌فرض؛ `CASCADE` فقط برای فرزندان وابستهٔ کم‌اهمیت (صریحاً ذکر می‌شود) |
@@ -286,7 +286,7 @@ PK `(expert_id, category_id)`. UQ جزئی: یک `is_primary` برای هر مت
 | consultation_type | varchar(8) NN | `text`, `audio`, `video`؛ **در MVP فقط `text`** (CHECK؛ `audio`/`video` 🔜 خارج از D-18) |
 | duration_minutes | smallint NN CHECK (>0) | |
 | price_toman | bigint NN CHECK (>=0) | |
-| currency | char(3) NN default 'IRT' | کد داخلی تومان (D-19؛ OQ-09) |
+| currency | char(3) NN | کد ارز: مقدار، default و CHECK معلق تا تصمیم مالک (OQ-09)؛ `IRT` فقط پیشنهادی و تأییدنشده |
 | is_active | boolean NN default true | |
 | created_at / updated_at | timestamptz | |
 UQ: `(expert_id, consultation_type, duration_minutes, category_id)`.
@@ -1009,7 +1009,7 @@ audit_events / audit_security_events ← همهٔ ماژول‌ها (از طری
 
 ## 26. چک‌لیست پیاده‌سازی (Phase 01+)
 
-0. در MVP فقط جدول‌های ماژول‌های MVP (§0.1) مهاجرت می‌شوند؛ هیچ جدول 🔜 ایجاد نمی‌شود. CHECK مقدار `currency = 'IRT'` و `payments_orders.kind` طبق D-19 و §0.1 اعمال شود.
+0. در MVP فقط جدول‌های ماژول‌های MVP (§0.1) مهاجرت می‌شوند؛ هیچ جدول 🔜 ایجاد نمی‌شود. `payments_orders.kind` طبق §0.1 اعمال شود. هیچ CHECK/default برای `currency` اعمال نمی‌شود تا OQ-09 توسط مالک تصمیم‌گیری شود (`IRT` پیشنهادی و تأییدنشده است).
 
 1. فعال‌سازی افزونه‌ها (`pg_trgm`, `btree_gist`) در اولین مهاجرت.
 2. ایجاد مدل پایهٔ انتزاعی (UUIDv4 PK طبق D-22، `created_at`, `updated_at`).

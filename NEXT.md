@@ -50,7 +50,7 @@ Phase 00: ۱۳ فایل مستند (README، CLAUDE، CHANGELOG، NEXT و ۹ ف�
 | OQ-PSP، OQ-PSP-UNIT | انتخاب درگاه و واحد پولی آن |
 | OQ-HOST، OQ-CAL، OQ-E2EE | میزبانی، تقویم، رمزنگاری سرتاسری |
 | OQ-06، OQ-07 | امتیاز/نظر، گزارش و تیکت (پس از MVP؛ نیازمند تصمیم نهایی) |
-| OQ-09 | کد داخلی `currency` (پیشنهاد `IRT`) و قالب نهایی API |
+| OQ-09 | کد ارز، default/CHECK ستون `currency` و انتشار آن در API؛ `IRT` فقط پیشنهادی و **تأییدنشده** است (D-19 آن را تأیید نمی‌کند) |
 | سایر | OQ-PUSH، OQ-RTC، OQ-AI، OQ-ORG، OQ-REG، OQ-MON، OQ-BRAND، OQ-STORE، OQ-IDV، OQ-LEGAL-CONTENT: پس از MVP/بعداً؛ فهرست کامل در `docs/DECISIONS.md` |
 | حل‌شده | OQ-02، OQ-03، OQ-05، OQ-08 (و D-18..D-22، P-02/03/04/05/12/13) |
 
