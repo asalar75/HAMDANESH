@@ -4,7 +4,7 @@
 
 > طراحی کامل بلندمدت حفظ شده است، اما **در MVP فقط جدول‌های ماژول‌های MVP ساخته می‌شوند** (جدول «نقشهٔ MVP» در §0.1). بخش‌های دارای برچسب 🔜 «پس از MVP» طراحی آینده‌اند و در مهاجرت‌های فازهای 01 تا 06 ایجاد نمی‌شوند.
 
-> **⏸ تصمیم معلق OQ-09 (ستون `currency`):** در این سند **۱۸ جدول** ستون `currency` دارند: **۱۱ جدول MVP** (`experts_services`, `booking_bookings`, `consultations_consultations`, `payments_orders`, `payments_payments`, `payments_refunds`, `payments_invoices`, `ledger_accounts`, `ledger_lines`, `wallet_wallets`, `wallet_withdrawal_requests`) و **۷ جدول آینده 🔜** (`subscriptions_plans`, `learning_courses`, `learning_webinars`, `organizations_services`, `projects_projects`, `projects_bids`, `projects_contracts`). مقدار، default، NOT NULL/nullable بودن و CHECK آن **قطعی نشده**؛ هر ذکر `currency` (از جمله در UQهای `ledger_accounts` و `wallet_wallets`) تابع OQ-09 است و **نباید بدون تصمیم مالک مهاجرت شود**. گزینه‌ها و پیشنهاد در `docs/DECISIONS.md` (OQ-09) و `NEXT.md` §3.5. D-19 (تومان صحیح، `_toman`) قطعی است.
+> **ستون `currency` (D-23 + OQ-09):** با تصمیم مالک (D-23) ستون `currency` **موقتاً از مدل ۱۱ جدول MVP حذف شده است** (`experts_services`, `booking_bookings`, `consultations_consultations`, `payments_orders`, `payments_payments`, `payments_refunds`, `payments_invoices`, `ledger_accounts`, `ledger_lines`, `wallet_wallets`, `wallet_withdrawal_requests`)؛ هیچ default، CHECK یا کد ارز جایگزین اضافه نشده است. واحد همهٔ مبالغ MVP تومان صحیح با پسوند `_toman` است (D-19). **۷ جدول آینده 🔜** (`subscriptions_plans`, `learning_courses`, `learning_webinars`, `organizations_services`, `projects_projects`, `projects_bids`, `projects_contracts`) همچنان `currency` دارند و تابع OQ-09 (باز) هستند؛ D-23 شامل آن‌ها نیست. `IRT` تأییدنشده است.
 
 ## 0. قراردادهای عمومی
 
@@ -13,7 +13,7 @@
 | نام جدول | `<module>_<entity_plural>` با `snake_case` (با `Meta.db_table` تنظیم شود). مثال: `identity_users` |
 | کلید اصلی (**D-22**) | `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` — **UUIDv4** (تابع داخلی PostgreSQL ≥ 13). در Django: `id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)`؛ هر دو روش UUIDv4 تولید می‌کنند و یکی از آن‌ها (نه ترکیب) در مدل پایه انتخاب می‌شود. شناسه‌های تولیدشده در کلاینت (`client_msg_id`, `Idempotency-Key`) نیز UUIDv4 توصیه می‌شوند |
 | زمان | همه `timestamptz` به UTC. نام‌گذاری: `created_at`, `updated_at`, `*_at`. هیچ `timestamp` بدون منطقه |
-| پول (**D-19**) | هر ستون مبلغ **عدد صحیح (`bigint`) به تومان** است و نامش **پسوند `_toman`** دارد (مثل `price_toman`, `amount_toman`, `cached_balance_toman`)؛ ستون مبلغ بدون این پسوند مجاز نیست (تست ساختاری مدل‌ها این را بررسی می‌کند). هرگز float و هرگز ریال. ستون `currency char(3)` به‌عنوان محافظ داخلی در طرح آمده، اما **کد ارز، مقدار پیش‌فرض و قید CHECK آن تصمیم معلق (OQ-09) است و هنوز قطعی نشده**؛ D-19 فقط تومان صحیح و پسوند `_toman` را قطعی می‌کند و مقدار `IRT` صرفاً **پیشنهادی و تأییدنشده** است (ISO 4217 فقط `IRR` دارد). تا تصمیم مالک، هیچ مقدار/قید ارزی در مهاجرت‌ها قطعی نمی‌شود. تبدیل ریال/تومان فقط در Adapter درگاه (`ARCHITECTURE.md` §7.5) |
+| پول (**D-19**) | هر ستون مبلغ **عدد صحیح (`bigint`) به تومان** است و نامش **پسوند `_toman`** دارد (مثل `price_toman`, `amount_toman`, `cached_balance_toman`)؛ ستون مبلغ بدون این پسوند مجاز نیست (تست ساختاری مدل‌ها این را بررسی می‌کند). هرگز float و هرگز ریال. ستون `currency` در ۱۱ جدول MVP **حذف موقت** است (D-23)؛ در ۷ جدول آینده طبق OQ-09 معلق است و `IRT` تأییدنشده است (ISO 4217 فقط `IRR` دارد). تبدیل ریال/تومان فقط در Adapter درگاه (`ARCHITECTURE.md` §7.5) |
 | Enum | `varchar` + `CHECK (col IN (...))` (و `TextChoices` در Django) نه enum بومی PG (مهاجرت ساده‌تر) |
 | حذف نرم | `deleted_at timestamptz NULL` فقط برای داده‌های غیرمالی؛ جدول‌های مالی/audit هرگز حذف نمی‌شوند |
 | FK | `ON DELETE RESTRICT` به‌صورت پیش‌فرض؛ `CASCADE` فقط برای فرزندان وابستهٔ کم‌اهمیت (صریحاً ذکر می‌شود) |
@@ -288,7 +288,6 @@ PK `(expert_id, category_id)`. UQ جزئی: یک `is_primary` برای هر مت
 | consultation_type | varchar(8) NN | `text`, `audio`, `video`؛ **در MVP فقط `text`** (CHECK؛ `audio`/`video` 🔜 خارج از D-18) |
 | duration_minutes | smallint NN CHECK (>0) | |
 | price_toman | bigint NN CHECK (>=0) | |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ مقدار، default و CHECK قطعی نشده)؛ `IRT` پیشنهادی و تأییدنشده |
 | is_active | boolean NN default true | |
 | created_at / updated_at | timestamptz | |
 UQ: `(expert_id, consultation_type, duration_minutes, category_id)`.
@@ -409,7 +408,6 @@ UQ جزئی: یک درخواست باز (`status NOT IN ('approved','rejected')`
 | status | varchar(12) NN | `held`, `confirmed`, `completed`, `cancelled`, `no_show`, `expired` |
 | hold_expires_at | timestamptz NULL | برای `held` |
 | price_toman | bigint NN | قیمت در لحظهٔ رزرو (snapshot) |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
 | order_id | uuid NULL | شناسهٔ سفارش پرداخت. فاز 05: **بدون FK**؛ FK به `payments_orders` در فاز 06 افزوده می‌شود (P-17؛ `ARCHITECTURE.md` §11) |
 | idempotency_key | varchar(128) NN | |
 | cancelled_at / cancelled_by / cancel_reason | … | |
@@ -439,7 +437,6 @@ UQ جزئی: یک درخواست باز (`status NOT IN ('approved','rejected')`
 | client_note | text NULL | |
 | price_toman | bigint NN | snapshot |
 | commission_toman | bigint NULL | پس از تکمیل محاسبه می‌شود |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
 | order_id | uuid NULL | شناسهٔ سفارش پرداخت. فاز 05: **بدون FK**؛ FK به `payments_orders` در فاز 06 افزوده می‌شود (P-17؛ `ARCHITECTURE.md` §11) |
 | accepted_at / started_at / ended_at / completed_at | timestamptz NULL | |
 | dispute_window_ends_at | timestamptz NULL | |
@@ -501,7 +498,6 @@ UQ: `(conversation_id, seq)`, `(sender_id, client_msg_id)`. ایندکس: `(conv
 | kind | varchar(20) NN | MVP: `consultation`, `booking`, `wallet_topup`. 🔜 آینده: `course`, `webinar`, `subscription`, `project_milestone` (CHECK در MVP فقط سه مقدار اول را می‌پذیرد) |
 | reference_type / reference_id | varchar(32) / uuid NN | موجودیت مرتبط |
 | amount_toman | bigint NN CHECK (>0) | |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
 | status | varchar(16) NN | `created`, `pending_payment`, `paid`, `cancelled`, `expired`, `refunded`, `partially_refunded` |
 | idempotency_key | varchar(128) NN | |
 | expires_at | timestamptz NULL | |
@@ -520,7 +516,6 @@ UQ: `(user_id, idempotency_key)`. ایندکس: `(user_id, created_at DESC)`, `(
 | provider_reference | varchar(128) NULL | شمارهٔ مرجع/پیگیری |
 | card_pan_masked | varchar(19) NULL | فقط ماسک‌شده؛ هرگز شمارهٔ کامل |
 | amount_toman | bigint NN CHECK (>0) | |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
 | status | varchar(12) NN | `initiated`, `pending`, `succeeded`, `failed`, `cancelled` |
 | failure_code | varchar(48) NULL | |
 | paid_at | timestamptz NULL | |
@@ -531,7 +526,7 @@ UQ: `(user_id, idempotency_key)`. ایندکس: `(user_id, created_at DESC)`, `(
 UQ: `(provider, provider_authority) WHERE provider_authority IS NOT NULL`, `(order_id, idempotency_key)`. ایندکس: `(order_id)`, `(status, created_at)`.
 
 ### payments_refunds
-`id`, `payment_id FK`, `order_id FK`, `amount_toman bigint NN CHECK (>0)`, `currency`, `reason varchar(200)`, `status` (`requested`,`approved`,`processed`,`failed`,`rejected`), `requested_by`, `approved_by NULL`, `ledger_entry_id NULL FK`, `idempotency_key`, timestamps. UQ: `(payment_id, idempotency_key)`. قید سرویس: مجموع بازپرداخت‌ها ≤ مبلغ پرداخت.
+`id`, `payment_id FK`, `order_id FK`, `amount_toman bigint NN CHECK (>0)`, `reason varchar(200)`, `status` (`requested`,`approved`,`processed`,`failed`,`rejected`), `requested_by`, `approved_by NULL`, `ledger_entry_id NULL FK`, `idempotency_key`, timestamps. UQ: `(payment_id, idempotency_key)`. قید سرویس: مجموع بازپرداخت‌ها ≤ مبلغ پرداخت.
 
 ### payments_commission_rules
 | فیلد | نوع | توضیح |
@@ -548,7 +543,7 @@ UQ: `(provider, provider_authority) WHERE provider_authority IS NOT NULL`, `(ord
 اولویت: expert > category > service_kind > global؛ قاعدهٔ اعمال‌شده در لحظهٔ تکمیل روی مشاوره/سفارش snapshot می‌شود.
 
 ### payments_invoices
-`id`, `order_id UQ FK`, `number varchar(32) NN UQ` (دنباله‌ای قابل‌حسابرسی)، `buyer_user_id FK`, `buyer_organization_id NULL`, `subtotal_toman bigint`, `tax_toman bigint default 0`, `total_toman bigint`, `currency`, `issued_at`, `file_id NULL`. (جزئیات مالیات پس از OQ-LEGAL-PAY.)
+`id`, `order_id UQ FK`, `number varchar(32) NN UQ` (دنباله‌ای قابل‌حسابرسی)، `buyer_user_id FK`, `buyer_organization_id NULL`, `subtotal_toman bigint`, `tax_toman bigint default 0`, `total_toman bigint`, `issued_at`, `file_id NULL`. (جزئیات مالیات پس از OQ-LEGAL-PAY.)
 
 ### payments_webhook_events
 `id`, `provider varchar(32)`, `event_id varchar(128) NN`, `payload jsonb`, `signature_valid boolean`, `received_at`, `processed_at NULL`, `error text NULL`. UQ: `(provider, event_id)`.
@@ -564,11 +559,10 @@ UQ: `(provider, provider_authority) WHERE provider_authority IS NOT NULL`, `(ord
 | kind | varchar(20) NN | `user_wallet`, `escrow`, `platform_revenue`, `psp_clearing`, `payout_clearing`, `refund_clearing`, `tax_payable` |
 | owner_user_id | uuid NULL FK | برای `user_wallet` |
 | owner_organization_id | uuid NULL | |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
 | normal_side | varchar(6) NN | `debit` یا `credit` |
 | is_active | boolean NN default true | |
 | created_at | timestamptz NN | |
-UQ: `(kind, owner_user_id, currency) WHERE owner_user_id IS NOT NULL`؛ حساب‌های پلتفرمی یکتا به‌ازای `(kind, currency)`.
+UQ: `(kind, owner_user_id) WHERE owner_user_id IS NOT NULL`؛ حساب‌های پلتفرمی یکتا به‌ازای `(kind)` (D-23: ستون ارز از مدل MVP حذف شده).
 
 ### ledger_entries  (سرِ سند)
 | فیلد | نوع | توضیح |
@@ -591,13 +585,12 @@ UQ: `(kind, owner_user_id, currency) WHERE owner_user_id IS NOT NULL`؛ حساب
 | account_id | uuid NN FK ledger_accounts | |
 | direction | varchar(6) NN | `debit`, `credit` |
 | amount_toman | bigint NN CHECK (amount_toman > 0) | |
-| currency | char(3) ⏸ | **معلق OQ-09**؛ اگر ستون بماند باید با ارز حساب برابر باشد |
 | line_no | smallint NN | |
 UQ: `(entry_id, line_no)`. ایندکس: `(account_id, entry_id)`.
 
 **تغییرناپذیری و توازن**
 - Trigger `BEFORE UPDATE OR DELETE` روی `ledger_entries` و `ledger_lines`: `RAISE EXCEPTION`؛ `REVOKE UPDATE, DELETE, TRUNCATE` از نقش برنامه.
-- `CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED`: برای هر `entry_id` مجموع `debit` = مجموع `credit` (به‌ازای هر ارز) در انتهای تراکنش.
+- `CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED`: برای هر `entry_id` مجموع `debit` = مجموع `credit` در انتهای تراکنش.
 - اصلاح اشتباه فقط با ثبت سند معکوس (`reverses_entry_id`) و سند جدید.
 - موجودی هر حساب = Σ(طرف عادی) − Σ(طرف مقابل) از `ledger_lines`.
 
@@ -618,13 +611,12 @@ UQ: `(entry_id, line_no)`. ایندکس: `(account_id, entry_id)`.
 |---|---|---|
 | id | uuid PK | |
 | user_id | uuid NN FK | |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
 | ledger_account_id | uuid NN UQ FK ledger_accounts | |
 | cached_balance_toman | bigint NN default 0 | کش؛ همیشه با ledger قابل تطبیق (reconciliation دوره‌ای) |
 | status | varchar(10) NN | `active`, `frozen`, `closed` |
 | version | integer NN default 1 | |
 | created_at / updated_at | timestamptz | |
-UQ: `(user_id, currency)`. CHECK: `cached_balance_toman >= 0`.
+UQ: `(user_id)`. CHECK: `cached_balance_toman >= 0`.
 
 ### wallet_bank_accounts
 `id`, `user_id FK`, `holder_name varchar(120)`, `iban_enc bytea NN`, `iban_last4 varchar(4)`, `iban_hash char(64)` (برای یکتایی/جستجو)، `bank_name varchar(80)`, `verified_at NULL`, `is_default boolean`, `created_at`, `deleted_at`. UQ: `(user_id, iban_hash)`.
@@ -637,7 +629,6 @@ UQ: `(user_id, currency)`. CHECK: `cached_balance_toman >= 0`.
 | bank_account_id | uuid NN FK | |
 | amount_toman | bigint NN CHECK (>0) | |
 | fee_toman | bigint NN default 0 | |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
 | status | varchar(12) NN | `requested`, `approved`, `processing`, `paid`, `failed`, `rejected` |
 | reviewed_by | uuid NULL | |
 | reviewed_at | timestamptz NULL | |
@@ -835,7 +826,7 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 | title | varchar(200) NN | |
 | description | text NN | |
 | budget_min_toman / budget_max_toman | bigint NULL | CHECK `budget_max_toman >= budget_min_toman` |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
+| currency | char(3) ⏸ | **معلق OQ-09** (جدول آینده 🔜؛ D-23 شامل آن نیست) |
 | deadline_at | timestamptz NULL | |
 | bidding_ends_at | timestamptz NULL | |
 | status | varchar(12) NN | `draft`, `open`, `awarded`, `in_progress`, `delivered`, `completed`, `cancelled`, `disputed` |
@@ -855,7 +846,7 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 | project_id | uuid NN FK | |
 | expert_id | uuid NN FK | |
 | amount_toman | bigint NN CHECK (>0) | |
-| currency | char(3) ⏸ | **معلق OQ-09** (حذف/nullable/توقف؛ تأییدنشده) |
+| currency | char(3) ⏸ | **معلق OQ-09** (جدول آینده 🔜؛ D-23 شامل آن نیست) |
 | delivery_days | smallint NN CHECK (>0) | |
 | proposal | text NN | |
 | status | varchar(10) NN | `submitted`, `withdrawn`, `shortlisted`, `accepted`, `rejected` |
@@ -1011,7 +1002,7 @@ audit_events / audit_security_events ← همهٔ ماژول‌ها (از طری
 
 ## 26. چک‌لیست پیاده‌سازی (Phase 01+)
 
-0. در MVP فقط جدول‌های ماژول‌های MVP (§0.1) مهاجرت می‌شوند؛ هیچ جدول 🔜 ایجاد نمی‌شود. `payments_orders.kind` طبق §0.1 اعمال شود. هیچ CHECK/default برای `currency` اعمال نمی‌شود تا OQ-09 توسط مالک تصمیم‌گیری شود (`IRT` پیشنهادی و تأییدنشده است).
+0. در MVP فقط جدول‌های ماژول‌های MVP (§0.1) مهاجرت می‌شوند؛ هیچ جدول 🔜 ایجاد نمی‌شود. `payments_orders.kind` طبق §0.1 اعمال شود. ستون `currency` در جدول‌های MVP مهاجرت نمی‌شود (D-23)؛ هیچ CHECK/default ارزی وجود ندارد و `IRT` تأییدنشده است.
 
 1. فعال‌سازی افزونه‌ها (`pg_trgm`, `btree_gist`) در اولین مهاجرت.
 2. ایجاد مدل پایهٔ انتزاعی (UUIDv4 PK طبق D-22، `created_at`, `updated_at`).

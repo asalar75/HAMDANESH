@@ -50,20 +50,14 @@ Phase 00: ۱۳ فایل مستند (README، CLAUDE، CHANGELOG، NEXT و ۹ ف�
 | OQ-PSP، OQ-PSP-UNIT | انتخاب درگاه و واحد پولی آن |
 | OQ-HOST، OQ-CAL، OQ-E2EE | میزبانی، تقویم، رمزنگاری سرتاسری |
 | OQ-06، OQ-07 | امتیاز/نظر، گزارش و تیکت (پس از MVP؛ نیازمند تصمیم نهایی) |
-| OQ-09 | کد ارز، default/CHECK ستون `currency` و انتشار آن در API؛ `IRT` فقط پیشنهادی و **تأییدنشده** است (D-19 آن را تأیید نمی‌کند) |
+| OQ-09 | کد ارز و وضعیت ۷ جدول آینده‌ای که `currency` دارند، و انتشار ارز در API؛ `IRT` **تأییدنشده** است. ستون از ۱۱ جدول MVP حذف شده (D-23) |
 | سایر | OQ-PUSH، OQ-RTC، OQ-AI، OQ-ORG، OQ-REG، OQ-MON، OQ-BRAND، OQ-STORE، OQ-IDV، OQ-LEGAL-CONTENT: پس از MVP/بعداً؛ فهرست کامل در `docs/DECISIONS.md` |
 | حل‌شده | OQ-02، OQ-03، OQ-05، OQ-08 (و D-18..D-22، P-02/03/04/05/12/13) |
 
-### 3.5 OQ-09 — ستون `currency`: گزینه‌های نیازمند انتخاب مالک (تصمیم نشده)
-۱۸ جدول ستون `currency` دارند: ۱۱ جدول MVP (experts_services، booking_bookings، consultations_consultations، payments_orders/payments/refunds/invoices، ledger_accounts/lines، wallet_wallets/withdrawal_requests) و ۷ جدول آینده 🔜. UQ دو جدول (`ledger_accounts`, `wallet_wallets`) و CHECK برابری ارز در `ledger_lines` هم به آن وابسته‌اند. ستون NOT NULL بدون مقدار قطعی در پیاده‌سازی مبهم است.
+### 3.5 ستون `currency` — تصمیم گرفته‌شده (D-23، گزینه A)
+مالک گزینه A را تأیید کرد: ستون `currency` **موقتاً از ۱۱ جدول MVP حذف شد** (experts_services، booking_bookings، consultations_consultations، payments_orders/payments/refunds/invoices، ledger_accounts/lines، wallet_wallets/withdrawal_requests). UQها بدون `currency` شدند. سؤال انتخاب A/B/C **بسته** است. هیچ default/CHECK/کد ارز جایگزین اضافه نشد؛ واحد همچنان تومان صحیح با `_toman` (D-19).
 
-| گزینه | شرح | پیامد | جداول متأثر |
-|---|---|---|---|
-| A (پیشنهاد دستیار) | حذف موقت ستون از مدل MVP؛ واحد را `_toman` تعیین می‌کند؛ بازگشت ستون با مهاجرت هنگام چندارزی شدن | ساده‌ترین؛ UQها بدون `currency`؛ مهاجرت بعدی روی جدول‌های مالی append-only نیازمند مراقبت | ۱۱ (+۷ آینده بی‌اثر) |
-| B | nullable موقت تا تصمیم | UQ با NULL رفتار ضعیف دارد؛ نگهبان واحد عملاً بی‌اثر؛ بدهی مهاجرت | ۱۱ |
-| C | توقف طراحی نهایی جداول مالی تا تصمیم | مانع نهایی‌شدن Phase 03 (`experts_services`) و فازهای 05/06 | ۱۱ |
-
-هیچ‌کدام تصمیم قطعی نیست؛ `IRT` تأییدنشده است. **منتظر انتخاب مالک.**
+**هنوز باز (OQ-09):** کد ارز، وضعیت ۷ جدول آینده 🔜 (subscriptions_plans، learning_courses، learning_webinars، organizations_services، projects_projects، projects_bids، projects_contracts) و انتشار ارز در API. D-23 شامل آن ۷ جدول نیست و `IRT` تأییدنشده است.
 
 ## 4. مرحلهٔ بعد: Phase 01 — زیرساخت Backend، تنظیمات، Docker و دیتابیس
 

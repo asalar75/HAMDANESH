@@ -1,6 +1,6 @@
 # PHASE-00-QC — روش بازتولید بررسی‌های مستندات
 
-> ابزار ممیزی مستندات است، **نه کد محصولی**. اسکریپت در مخزن به‌صورت فایل اجرایی نگهداری نمی‌شود؛ متن آن در همین سند است. سابقه: `qc.py` در اجرای قبلی فایل **موقت/محلی** (خارج از مخزن) بود؛ در این دور متن کامل آن (با افزودن بررسی `currency`/`IRT`) اینجا ثبت شد.
+> ابزار ممیزی مستندات است، **نه کد محصولی**. اسکریپت در مخزن به‌صورت فایل اجرایی نگهداری نمی‌شود؛ متن آن در همین سند است. سابقه: `qc.py` در اجرای قبلی فایل **موقت/محلی** (خارج از مخزن) بود؛ در این دور متن کامل آن (با بررسی‌های `currency`/`IRT` و D-23) اینجا ثبت شد.
 >
 > این بررسی‌ها ساختاری/متنی‌اند و **جایگزین** اجرای PostgreSQL، تست مهاجرت، CI واقعی، تست محصولی یا بررسی حقوقی نیستند.
 
@@ -36,6 +36,22 @@ print('IRT_UNFLAGGED',irt)
 db=txt['docs/DATABASE.md']
 print('CURRENCY_ROWS_NN_DEFINITE',len(re.findall(r"currency \| char\(3\) NN",db)))
 print('IRT_CHECK_OR_DEFAULT',len(re.findall(r"currency\s*=\s*'IRT'|default 'IRT'",db)))
+# D-23: currency removed from exactly the 11 MVP tables; kept in the 7 future tables
+import subprocess
+MVP=['experts_services','booking_bookings','consultations_consultations','payments_orders','payments_payments','payments_refunds','payments_invoices','ledger_accounts','ledger_lines','wallet_wallets','wallet_withdrawal_requests']
+FUT=['subscriptions_plans','learning_courses','learning_webinars','organizations_services','projects_projects','projects_bids','projects_contracts']
+blocks={};cur=None
+for l in db.split('\n'):
+    if l.startswith('## '): cur=None
+    m=re.match(r'### (\S+)',l)
+    if m: cur=m.group(1); blocks[cur]=[]
+    elif cur: blocks[cur].append(l)
+has=lambda n:any('currency' in l for l in blocks.get(n,[]))
+print('MVP_TABLES_WITH_CURRENCY',[n for n in MVP if has(n)],'of',len(MVP))
+print('FUTURE_TABLES_WITH_CURRENCY',sum(has(n) for n in FUT),'of',len(FUT))
+tomans=lambda s:set(re.findall(r'[a-z_]+_toman',s))
+prev=subprocess.run(['git','show','HEAD:docs/DATABASE.md'],capture_output=True,text=True,encoding='utf-8').stdout
+print('TOMAN_NAMES_PREV_VS_NOW',len(tomans(prev)),len(tomans(db)),'diff',sorted(tomans(prev)^tomans(db)))
 ```
 
 ## فرمان‌های shell (از ریشهٔ مخزن)
@@ -47,8 +63,8 @@ grep -rnE 'AKIA|-----BEGIN|sk-[A-Za-z0-9]{20}|ghp_' --include='*.md' --exclude-d
 find . -path ./.git -prune -o -type f ! -name '*.md' -print | wc -l
 # بازار پروژه‌ها فقط با برچسب پس از MVP
 grep -n '^## 19\|^### 9.9' docs/DATABASE.md docs/API.md
-# ستون‌های currency
-grep -n 'currency | char(3)' docs/DATABASE.md
+# ستون‌های currency (باید فقط در ۷ جدول آینده باشد؛ D-23)
+grep -n 'currency' docs/DATABASE.md
 # تغییر نسبت به main
 git diff --stat c23346d93ae011c19db9788478f64f32a731c9a3 HEAD | tail -1
 ```
