@@ -33,7 +33,7 @@
 
 | بررسی | نتیجه | روش / شاهد |
 |---|---|---|
-| لینک‌های داخلی Markdown | PASS | regex روی `](...)`، بررسی وجود فایل؛ 0 لینک خراب |
+| لینک‌های داخلی Markdown | PASS | regex روی ساختار لینک Markdown، بررسی وجود فایل؛ 0 لینک خراب |
 | تعریف شناسه‌های D/P/OQ | PASS | همهٔ شناسه‌های استفاده‌شده در `DECISIONS.md` تعریف‌اند؛ 0 تعریف‌نشده |
 | شمارش تصمیم‌ها با گزارش | PASS | شمارش اسکریپتی بخش‌های DECISIONS؛ مطابق جدول بخش 3 |
 | UUIDv7 | PASS | تنها در `CHANGELOG.md`, `CLAUDE.md`, `NEXT.md`, `docs/DECISIONS.md` و فقط به‌صورت نفی/تاریخچه؛ در DATABASE/API/SRS/ARCHITECTURE نیست |
