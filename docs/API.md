@@ -1,6 +1,6 @@
 # API — استانداردهای API (HamDanesh)
 
-نسخه: 0.1 (Phase 00) · پیاده‌سازی در Phase 01 به بعد؛ مستند زنده در OpenAPI/Swagger (`/api/v1/schema/`, `/api/v1/docs/`) تولید می‌شود و در صورت اختلاف، OpenAPI تولیدشده مرجع نهایی است و این سند به‌روز می‌شود.
+نسخه: 0.2 (اصلاح طبق D-18 تا D-20) · پیاده‌سازی در Phase 01 به بعد؛ مستند زنده در OpenAPI/Swagger (`/api/v1/schema/`, `/api/v1/docs/`) تولید می‌شود و در صورت اختلاف، OpenAPI تولیدشده مرجع نهایی است و این سند به‌روز می‌شود.
 
 ## 1. اصول
 
@@ -8,7 +8,8 @@
 - نسخه‌بندی در مسیر: `/api/v1/…`. تغییر ناسازگار ⇒ `v2`؛ نسخهٔ قبلی حداقل ۶ ماه فعال و با `Deprecation`/`Sunset` header اعلام می‌شود.
 - نام منابع: اسم جمع، `kebab-case`؛ فیلدهای JSON: `snake_case`؛ شناسه‌ها UUID.
 - همهٔ زمان‌ها: ISO-8601 UTC با پسوند `Z` (مثال `2026-11-19T09:30:00Z`). کلاینت به شمسی تبدیل می‌کند.
-- پول: عدد صحیح به کوچک‌ترین واحد + `currency` (مثال `{"amount": 1500000, "currency": "IRR"}`)؛ هرگز اعشاری.
+- پول (**D-19**): همهٔ مبالغ **عدد صحیح به تومان** + `currency` (مثال `{"amount": 150000, "currency": "IRT"}`؛ یعنی ۱۵۰٬۰۰۰ تومان)؛ هرگز اعشاری. `IRT` کد داخلی تومان است (غیر ISO 4217؛ OQ-09) و در MVP تنها مقدار مجاز. API هرگز ریال نمی‌پذیرد و برنمی‌گرداند؛ تبدیل ریال/تومان فقط در Adapter درگاه پرداخت است. در OpenAPI توضیح هر فیلد مبلغ باید عبارت «تومان» را داشته باشد.
+- **محدودهٔ MVP (D-18):** فقط endpointهای برچسب 🟢 در نسخهٔ اول پیاده‌سازی می‌شوند؛ endpointهای برچسب 🔜 طراحی آینده‌اند و در MVP وجود ندارند (AC-12).
 - مسیر مدیریت: `/api/v1/admin/…` (جدا از API عمومی، مجوزهای جدا).
 - WebSocket: `/ws/v1/…`.
 
@@ -110,9 +111,9 @@
 
 ## 9. نمونه endpointها
 
-> علامت 🔒 = نیازمند ورود؛ `perm:` = مجوز RBAC.
+> علامت 🔒 = نیازمند ورود؛ `perm:` = مجوز RBAC. برچسب فاز: 🟢 = MVP (D-18)؛ 🔜 = پس از MVP (طراحی آینده؛ در MVP پیاده‌سازی نمی‌شود).
 
-### 9.1 Auth
+### 9.1 Auth 🟢
 | متد و مسیر | توضیح |
 |---|---|
 | `POST /api/v1/auth/otp/request` | درخواست OTP |
@@ -132,32 +133,34 @@ POST /api/v1/auth/otp/verify
         "user": { "id": "…", "is_new": true, "roles": ["client"] } } }
 ```
 
-### 9.2 کاربران و پروفایل
+### 9.2 کاربران و پروفایل 🟢
 - 🔒 `GET /api/v1/me` · `PATCH /api/v1/me`
 - 🔒 `DELETE /api/v1/me` (درخواست غیرفعال‌سازی)
 - 🔒 `GET/PUT /api/v1/me/notification-preferences`
 - 🔒 `POST /api/v1/me/devices` (ثبت push token)
 
-### 9.3 متخصصان و جستجو
-- `GET /api/v1/experts?q=&category_id=&min_rating=&consultation_type=&price_max=&language=&available_from=&sort=-rating_avg`
+### 9.3 متخصصان و جستجو 🟢
+- `GET /api/v1/experts?q=&category_id=&consultation_type=&price_max=&language=&available_from=&sort=next_available`
+  (در MVP `consultation_type` فقط `text`؛ `sort`: `price`, `-price`, `next_available`. 🔜 پس از MVP: `min_rating` و `sort=-rating_avg`؛ OQ-06)
 - `GET /api/v1/experts/{slug_or_id}` (فقط `verified` و `is_listed`)
-- `GET /api/v1/experts/{id}/reviews` · `GET /api/v1/experts/{id}/availability?from=…&to=…`
+- `GET /api/v1/experts/{id}/availability?from=…&to=…`
+- 🔜 `GET /api/v1/experts/{id}/reviews` (پس از MVP؛ OQ-06)
 - 🔒 `POST /api/v1/expert-applications` (شروع متخصص‌شدن) · `PATCH /api/v1/me/expert-profile`
 - 🔒 `PUT /api/v1/me/expert-profile/services` · `…/experiences` · `…/educations` · `…/portfolio`
 - `GET /api/v1/categories?parent_id=` · `GET /api/v1/categories/tree`
 
 ```json
-GET /api/v1/experts?q=مشاوره+مالیاتی&sort=-rating_avg&limit=2
+GET /api/v1/experts?q=مشاوره+مالیاتی&sort=next_available&limit=2
 → 200 { "data": [
   { "id": "…", "slug": "dr-example", "headline": "مشاور مالیاتی",
-    "verification_status": "verified", "rating_avg": 4.8, "rating_count": 112,
-    "services": [ { "consultation_type": "video", "duration_minutes": 30,
-                    "price": { "amount": 1500000, "currency": "IRR" } } ],
+    "verification_status": "verified",
+    "services": [ { "consultation_type": "text", "duration_minutes": 30,
+                    "price": { "amount": 150000, "currency": "IRT" } } ],
     "next_available_at": "2026-11-20T06:30:00Z" } ],
   "meta": { "next_cursor": "…", "has_more": true, "limit": 2 } }
 ```
 
-### 9.4 مدارک و تأیید تخصص
+### 9.4 مدارک و تأیید تخصص 🟢
 - 🔒 `POST /api/v1/files/presign` (درخواست آپلود؛ `purpose=credential` ⇒ bucket خصوصی)
 - 🔒 `POST /api/v1/files/{id}/complete`
 - 🔒 `POST /api/v1/me/credentials` · `GET /api/v1/me/credentials` · `DELETE /api/v1/me/credentials/{id}`
@@ -167,30 +170,33 @@ GET /api/v1/experts?q=مشاوره+مالیاتی&sort=-rating_avg&limit=2
 - admin: `POST /api/v1/admin/verification-requests/{id}/decision` با `{ "decision": "approved|rejected|needs_info", "reason": "…" }` (perm: `documents.verification.decide`) — audit اجباری.
 - admin: `GET /api/v1/admin/credentials/{id}/file-url` (perm: `documents.credential.view`، audit اجباری).
 
-### 9.5 رزرو و مشاوره
+### 9.5 رزرو و مشاوره 🟢 (قرارداد پرداخت در فاز 05؛ اجرای مالی در فاز 06)
 - 🔒 `POST /api/v1/bookings` (**Idempotency-Key اجباری**)
 ```json
 POST /api/v1/bookings
 Idempotency-Key: 3f0c…
 { "expert_id": "…", "service_id": "…", "starts_at": "2026-11-20T06:30:00Z" }
 → 201 { "data": { "id": "…", "status": "held", "hold_expires_at": "2026-11-19T09:40:00Z",
-         "order_id": "…", "price": { "amount": 1500000, "currency": "IRR" } } }
+         "order_id": "…", "price": { "amount": 150000, "currency": "IRT" } } }
 → 409 { "error": { "code": "slot_unavailable", … } }
 ```
 - 🔒 `GET /api/v1/bookings` · `GET /api/v1/bookings/{id}` · `POST /api/v1/bookings/{id}/cancel`
+- رزرو فقط با رویداد پرداخت موفق از `held` به `confirmed` می‌رود؛ هیچ endpointی برای تأیید دستی رزرو وجود ندارد (`ARCHITECTURE.md` §11).
 - 🔒 `POST /api/v1/consultations` (چت فوری) · `GET /api/v1/consultations/{id}`
 - 🔒 `POST /api/v1/consultations/{id}/accept` | `/decline` | `/complete` | `/dispute` (نقش و وضعیت کنترل می‌شود)
-- 🔒 `POST /api/v1/consultations/{id}/call-token` (توکن اتاق تماس؛ پس از فعال‌شدن ارائه‌دهندهٔ WebRTC)
+- 🔜 `POST /api/v1/consultations/{id}/call-token` (توکن اتاق تماس صوتی/تصویری؛ **خارج از MVP**، پس از تصمیم OQ-RTC)
 - 🔒 `GET/PUT /api/v1/me/expert-profile/availability-rules`
 
-### 9.6 پیام‌رسانی
+### 9.6 پیام‌رسانی (چت متنی) 🟢
 - 🔒 `GET /api/v1/conversations` · `GET /api/v1/conversations/{id}/messages?after_seq=&limit=`
 - 🔒 `POST /api/v1/conversations/{id}/messages` با `{ "client_msg_id": "uuid", "kind": "text", "body": "…" }`
 - 🔒 `POST /api/v1/conversations/{id}/read` با `{ "last_read_seq": 42 }`
+- در MVP فقط `kind: "text"` (و پیام سیستمی) مجاز است؛ 🔜 پیوست تصویر/فایل/صوت پس از MVP.
 - WebSocket `wss://…/ws/v1/chat?ticket=…`: رویدادها `message.new`, `message.delivered`, `message.read`, `typing`, `conversation.locked`؛ کلاینت پس از اتصال مجدد با `after_seq` همگام می‌شود.
 
-### 9.7 پرداخت و کیف پول
+### 9.7 پرداخت و کیف پول 🟢 (فاز 06)
 - 🔒 `GET /api/v1/orders/{id}`
+- مبالغ همهٔ endpointهای این بخش تومان صحیح‌اند (D-19). ریال هرگز در API دیده نمی‌شود.
 - 🔒 `POST /api/v1/orders/{id}/pay` با `{ "method": "gateway|wallet" }` (**Idempotency-Key اجباری**) ⇒ برای gateway: `{ "redirect_url": "…" }`
 - `GET /api/v1/payments/callback/{provider}` و `POST /api/v1/webhooks/payments/{provider}` (احراز با امضا/تأیید سرور-به-سرور؛ بدون JWT؛ idempotent بر اساس `event_id`)
 - 🔒 `GET /api/v1/wallet` · `GET /api/v1/wallet/transactions`
@@ -200,7 +206,7 @@ Idempotency-Key: 3f0c…
 - 🔒 `POST /api/v1/payments/{id}/refund-requests`
 - admin: `POST /api/v1/admin/withdrawals/{id}/approve|reject` (perm: `finance.withdrawal.decide`)، `GET /api/v1/admin/ledger/entries?reference_type=&reference_id=` (perm: `finance.ledger.read`)
 
-### 9.8 شبکه اجتماعی، انجمن، نظرات
+### 9.8 شبکه اجتماعی، انجمن، نظرات 🔜 پس از MVP (فاز 07؛ OQ-06، OQ-07)
 - `GET /api/v1/feed` · 🔒 `POST /api/v1/posts` · `GET /api/v1/posts/{id}` · 🔒 `DELETE /api/v1/posts/{id}`
 - 🔒 `PUT /api/v1/posts/{id}/like` · `DELETE …/like` · 🔒 `POST /api/v1/posts/{id}/comments`
 - 🔒 `PUT /api/v1/users/{id}/follow` · `DELETE …/follow`
@@ -208,25 +214,28 @@ Idempotency-Key: 3f0c…
 - 🔒 `POST /api/v1/consultations/{id}/review` (فقط پس از `completed`، یک‌بار؛ `already_reviewed` در صورت تکرار)
 - 🔒 `POST /api/v1/reports` با `{ "target_type": "post", "target_id": "…", "reason_code": "spam" }`
 
-### 9.9 آموزش، سازمان، پروژه
+### 9.9 آموزش، سازمان، پروژه 🔜 پس از MVP (فازهای 08 و 09؛ D-20)
 - `GET /api/v1/courses` · 🔒 `POST /api/v1/courses/{id}/enroll` (Idempotency) · 🔒 `GET /api/v1/lessons/{id}/stream-url`
 - `GET /api/v1/webinars` · 🔒 `POST /api/v1/webinars/{id}/register`
 - 🔒 `POST /api/v1/organizations` · `…/members` · `…/invitations`
 - `GET /api/v1/projects` · 🔒 `POST /api/v1/projects` (Idempotency) · 🔒 `POST /api/v1/projects/{id}/bids` (Idempotency)
 - 🔒 `POST /api/v1/projects/{id}/bids/{bid_id}/accept` · `POST /api/v1/milestones/{id}/submit|accept|reject|dispute`
 
-### 9.10 اعلان و پشتیبانی
+### 9.10 اعلان (🟢 حداقلی؛ OQ-08) و پشتیبانی (🔜؛ OQ-07)
 - 🔒 `GET /api/v1/notifications` · `POST /api/v1/notifications/read`
 - 🔒 `POST /api/v1/support/tickets` · `GET …` · `POST /api/v1/support/tickets/{id}/messages`
 
-### 9.11 مدیریت (نمونه)
-`GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}/status`, `POST /api/v1/admin/users/{id}/roles`, `GET /api/v1/admin/moderation/cases`, `POST /api/v1/admin/moderation/cases/{id}/actions`, `GET /api/v1/admin/audit-events`, `GET/POST /api/v1/admin/categories`, `GET /api/v1/admin/reports/finance`.
+### 9.11 مدیریت (نمونه) 🟢 هسته / 🔜 نظارت
+🟢 MVP (D-18): `GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}/status`, `POST /api/v1/admin/users/{id}/roles`, `GET /api/v1/admin/experts`, `GET /api/v1/admin/consultations`, `POST /api/v1/admin/consultations/{id}/cancel`, `POST /api/v1/admin/consultations/{id}/dispute-resolution` (perm: `consultations.dispute.resolve`؛ FR-ADM-06)، `GET /api/v1/admin/audit-events`, `GET/POST /api/v1/admin/categories`, `GET /api/v1/admin/reports/finance` (مبالغ تومان) به‌علاوهٔ endpointهای تأیید مدارک (§9.4) و مالی (§9.7).
+🔜 پس از MVP: `GET /api/v1/admin/moderation/cases`, `POST /api/v1/admin/moderation/cases/{id}/actions` و endpointهای مدیریت اجتماعی/آموزش/پروژه.
 هر endpoint ادمین یک مجوز مشخص دارد؛ تغییرات مدیریتی در `audit_events` ثبت می‌شوند.
 
-### 9.12 سلامت و متادیتا
+### 9.12 سلامت و متادیتا 🟢
 `GET /api/v1/health/live`, `GET /api/v1/health/ready` (بدون احراز؛ بدون افشای جزئیات داخلی), `GET /api/v1/meta/app-config` (حداقل نسخهٔ اپ، پرچم‌های ویژگی).
 
 ## 10. فایل‌ها
+
+در MVP مقدارهای مجاز `purpose`: `avatar`, `credential`, `portfolio`؛ مقدارهای `post_media`, `message_attachment`, `course_video`, `ticket_attachment` 🔜 پس از MVP.
 
 آپلود مستقیم با presigned POST (حداکثر حجم و نوع MIME در شرایط امضا). پس از آپلود، `POST /files/{id}/complete` اندازه/هش را بررسی و وضعیت را `ready` می‌کند (و اسکن در صورت فعال‌بودن). فایل خصوصی هرگز URL عمومی ندارد.
 

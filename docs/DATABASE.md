@@ -1,6 +1,8 @@
 # DATABASE — طراحی پایگاه داده (PostgreSQL)
 
-نسخه: 0.1 (Phase 00) · طراحی منطقی/فیزیکی قابل پیاده‌سازی؛ هیچ دیتابیس واقعی ساخته نشده است. مهاجرت‌ها در Phase 01 به بعد با Django Migrations پیاده می‌شوند.
+نسخه: 0.2 (اصلاح طبق D-18 تا D-20) · طراحی منطقی/فیزیکی قابل پیاده‌سازی؛ هیچ دیتابیس واقعی ساخته نشده است. مهاجرت‌ها در Phase 01 به بعد با Django Migrations پیاده می‌شوند.
+
+> طراحی کامل بلندمدت حفظ شده است، اما **در MVP فقط جدول‌های ماژول‌های MVP ساخته می‌شوند** (جدول «نقشهٔ MVP» در §0.1). بخش‌های دارای برچسب 🔜 «پس از MVP» طراحی آینده‌اند و در مهاجرت‌های فازهای 01 تا 06 ایجاد نمی‌شوند.
 
 ## 0. قراردادهای عمومی
 
@@ -9,7 +11,7 @@
 | نام جدول | `<module>_<entity_plural>` با `snake_case` (با `Meta.db_table` تنظیم شود). مثال: `identity_users` |
 | کلید اصلی | `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` (PostgreSQL ≥ 13). نوع UUID (v4 یا v7) در DECISIONS: P-05 |
 | زمان | همه `timestamptz` به UTC. نام‌گذاری: `created_at`, `updated_at`, `*_at`. هیچ `timestamp` بدون منطقه |
-| پول | `amount bigint` (کوچک‌ترین واحد ارز؛ پیش‌فرض ریال `IRR`) + `currency char(3)`؛ هرگز float. واحد نمایش ریال/تومان: OQ-05 |
+| پول (**D-19**) | `amount bigint` = **تومان صحیح** (واحد مرجع داخلی) + `currency char(3) NOT NULL`؛ در MVP مقدار `currency` فقط `IRT` (کد داخلی تومان؛ غیر ISO 4217؛ OQ-09) با `CHECK (currency = 'IRT')` روی جدول‌های مالی/قیمت تا اختلاط ریال/تومان ممکن نباشد؛ هرگز float. تبدیل ریال فقط در Adapter درگاه (`ARCHITECTURE.md` §7.5). نام ستون‌ها بدون پسوند واحد‌اند و **همیشه تومان** هستند |
 | Enum | `varchar` + `CHECK (col IN (...))` (و `TextChoices` در Django) نه enum بومی PG (مهاجرت ساده‌تر) |
 | حذف نرم | `deleted_at timestamptz NULL` فقط برای داده‌های غیرمالی؛ جدول‌های مالی/audit هرگز حذف نمی‌شوند |
 | FK | `ON DELETE RESTRICT` به‌صورت پیش‌فرض؛ `CASCADE` فقط برای فرزندان وابستهٔ کم‌اهمیت (صریحاً ذکر می‌شود) |
@@ -22,6 +24,35 @@
 افزونه‌های لازم: `pgcrypto` (یا توابع داخلی)، `pg_trgm`، `btree_gist`، (فاز 10: `vector`).
 
 نماد جدول‌ها: **NN** = NOT NULL. `PK`/`FK`/`UQ` استاندارد. «ایندکس‌ها» فهرست پیشنهادی‌اند.
+
+### 0.1 نقشهٔ MVP (D-18، D-20)
+
+| ماژول (بخش) | وضعیت | فاز ایجاد جدول‌ها | توضیح |
+|---|---|---|---|
+| common (§1) | **MVP** | 01 | Idempotency، outbox |
+| identity (§2) | **MVP** | 02 | |
+| rbac (§3) | **MVP** | 02 | نقش‌های `org_admin`, `moderator`, `support_agent` فقط تعریف آینده‌اند و در MVP seed نمی‌شوند |
+| audit (§22) | **MVP** | 02 | |
+| catalog (§4) | **MVP** | 03 | |
+| experts (§5) | **MVP** | 03 | ستون‌های `rating_*` کش آینده‌اند؛ در MVP صفر و نمایش داده نمی‌شوند (OQ-06) |
+| documents (§6) | **MVP** | 03 | |
+| booking (§7) | **MVP** | 05 | `order_id` بدون FK تا فاز 06 |
+| consultations (§8) | **MVP** | 05 | جدول `consultations_calls` 🔜 پس از MVP |
+| messaging (§9) | **MVP** (متنی) | 05 | `messaging_receipts` اختیاری (P-08)؛ پیوست پس از MVP |
+| notifications (§20) | **MVP حداقلی** | 05 | OQ-08 |
+| payments (§10) | **MVP** | 06 | |
+| ledger (§11) | **MVP** | 06 | |
+| wallet (§12) | **MVP** | 06 | |
+| search (§23) | **MVP** | 04 | فقط ستون‌ها/ایندکس‌های `experts_*` و `catalog_*` |
+| subscriptions (§13) | 🔜 پس از MVP | — | |
+| social (§14) | 🔜 پس از MVP (فاز 07) | — | |
+| forums (§15) | 🔜 پس از MVP (فاز 07) | — | |
+| reviews (§16) | 🔜 پس از MVP (فاز 07؛ OQ-06) | — | |
+| learning (§17) | 🔜 پس از MVP (فاز 08) | — | |
+| organizations (§18) | 🔜 پس از MVP (فاز 09) | — | |
+| projects (§19) | 🔜 پس از MVP (فاز 09)؛ **D-20: جدول/API در MVP ساخته نمی‌شود** | — | زیرساخت مشترک موجود (`payments_orders.kind='project_milestone'`) فقط مقدار آینده است |
+| moderation و support (§21) | 🔜 پس از MVP (OQ-07) | — | اختلاف مشاوره در MVP با `consultations_*` + ادمین رسیدگی می‌شود |
+| ai (§23) | 🔜 پس از MVP (فاز 10) | — | |
 
 ---
 
@@ -228,7 +259,7 @@ UQ: `(category_id, document_kind)`. محتوای واقعی پس از بررسی
 | verification_status | varchar(16) NN | `unverified`, `pending`, `verified`, `suspended`, `revoked` |
 | verified_at | timestamptz NULL | |
 | is_listed | boolean NN default false | نمایش در جستجو؛ فقط وقتی `verified` |
-| accepts_text / accepts_audio / accepts_video | boolean NN | |
+| accepts_text / accepts_audio / accepts_video | boolean NN | در MVP فقط `accepts_text` فعال می‌شود؛ دو ستون دیگر 🔜 (تماس صوتی/تصویری خارج از D-18) |
 | rating_avg | numeric(3,2) NN default 0 | کش از reviews |
 | rating_count | integer NN default 0 | |
 | completed_consultations | integer NN default 0 | |
@@ -252,10 +283,10 @@ PK `(expert_id, category_id)`. UQ جزئی: یک `is_primary` برای هر مت
 | id | uuid PK | |
 | expert_id | uuid NN FK | |
 | category_id | uuid NULL FK | |
-| consultation_type | varchar(8) NN | `text`, `audio`, `video` |
+| consultation_type | varchar(8) NN | `text`, `audio`, `video`؛ **در MVP فقط `text`** (CHECK؛ `audio`/`video` 🔜 خارج از D-18) |
 | duration_minutes | smallint NN CHECK (>0) | |
 | price_amount | bigint NN CHECK (>=0) | |
-| currency | char(3) NN default 'IRR' | |
+| currency | char(3) NN default 'IRT' | کد داخلی تومان (D-19؛ OQ-09) |
 | is_active | boolean NN default true | |
 | created_at / updated_at | timestamptz | |
 UQ: `(expert_id, consultation_type, duration_minutes, category_id)`.
@@ -377,7 +408,7 @@ UQ جزئی: یک درخواست باز (`status NOT IN ('approved','rejected')`
 | hold_expires_at | timestamptz NULL | برای `held` |
 | price_amount | bigint NN | قیمت در لحظهٔ رزرو (snapshot) |
 | currency | char(3) NN | |
-| order_id | uuid NULL FK payments_orders | |
+| order_id | uuid NULL | شناسهٔ سفارش پرداخت. فاز 05: **بدون FK**؛ FK به `payments_orders` در فاز 06 افزوده می‌شود (P-17؛ `ARCHITECTURE.md` §11) |
 | idempotency_key | varchar(128) NN | |
 | cancelled_at / cancelled_by / cancel_reason | … | |
 | version | integer NN default 1 | |
@@ -400,20 +431,20 @@ UQ جزئی: یک درخواست باز (`status NOT IN ('approved','rejected')`
 | category_id | uuid NULL FK | |
 | service_id | uuid NULL FK | |
 | booking_id | uuid NULL UQ FK booking_bookings | چت فوری ممکن است رزرو نداشته باشد |
-| type | varchar(8) NN | `text`, `audio`, `video` |
+| type | varchar(8) NN | `text`, `audio`, `video`؛ در MVP فقط `text` |
 | status | varchar(16) NN | `requested`, `accepted`, `paid`, `in_progress`, `completed`, `cancelled`, `expired`, `disputed` |
 | topic | varchar(200) NULL | |
 | client_note | text NULL | |
 | price_amount | bigint NN | snapshot |
 | commission_amount | bigint NULL | پس از تکمیل محاسبه می‌شود |
 | currency | char(3) NN | |
-| order_id | uuid NULL FK payments_orders | |
+| order_id | uuid NULL | شناسهٔ سفارش پرداخت. فاز 05: **بدون FK**؛ FK به `payments_orders` در فاز 06 افزوده می‌شود (P-17؛ `ARCHITECTURE.md` §11) |
 | accepted_at / started_at / ended_at / completed_at | timestamptz NULL | |
 | dispute_window_ends_at | timestamptz NULL | |
 | created_at / updated_at | timestamptz | |
 CHECK: `client_id <> expert_user_id` از طریق service (خود-مشاوره ممنوع). ایندکس: `(client_id, created_at DESC)`, `(expert_id, status)`, `(status, created_at)`.
 
-### consultations_calls
+### consultations_calls 🔜 *(پس از MVP؛ تماس صوتی/تصویری خارج از D-18)*
 `id`, `consultation_id FK`, `provider varchar(24)`, `room_ref varchar(128)`, `started_at`, `ended_at`, `duration_seconds integer`, `recording_consent_client boolean`, `recording_consent_expert boolean`, `recording_file_id NULL FK documents_files`, `end_reason varchar(24)`, `created_at`. ضبط فقط با رضایت هر دو طرف (و پس از بررسی حقوقی: OQ-LEGAL).
 
 ### consultations_status_history  (فقط-افزودنی)
@@ -453,7 +484,7 @@ CHECK: `client_id <> expert_user_id` از طریق service (خود-مشاوره 
 | edited_at / deleted_at | timestamptz NULL | حذف نرم؛ نگهداری برای نظارت طبق سیاست |
 UQ: `(conversation_id, seq)`, `(sender_id, client_msg_id)`. ایندکس: `(conversation_id, seq DESC)`.
 
-### messaging_receipts
+### messaging_receipts *(اختیاری در MVP؛ P-08)*
 `message_id FK`, `user_id FK`, `delivered_at`, `read_at`, PK `(message_id, user_id)`. (می‌توان در MVP فقط با `last_read_seq` اکتفا کرد؛ DECISIONS.)
 
 ---
@@ -465,7 +496,7 @@ UQ: `(conversation_id, seq)`, `(sender_id, client_msg_id)`. ایندکس: `(conv
 |---|---|---|
 | id | uuid PK | |
 | user_id | uuid NN FK | پرداخت‌کننده |
-| kind | varchar(20) NN | `consultation`, `booking`, `course`, `webinar`, `subscription`, `project_milestone`, `wallet_topup` |
+| kind | varchar(20) NN | MVP: `consultation`, `booking`, `wallet_topup`. 🔜 آینده: `course`, `webinar`, `subscription`, `project_milestone` (CHECK در MVP فقط سه مقدار اول را می‌پذیرد) |
 | reference_type / reference_id | varchar(32) / uuid NN | موجودیت مرتبط |
 | amount | bigint NN CHECK (>0) | |
 | currency | char(3) NN | |
@@ -571,7 +602,7 @@ UQ: `(entry_id, line_no)`. ایندکس: `(account_id, entry_id)`.
 ### ledger_balance_snapshots  (مشتق، قابل بازسازی)
 `account_id FK`, `as_of_entry_posted_at timestamptz`, `balance bigint`, `entry_count integer`, `created_at`. فقط برای عملکرد؛ منبع حقیقت `ledger_lines` است. PK `(account_id, as_of_entry_posted_at)`.
 
-نمونه حرکت (پرداخت ۱٬۰۰۰٬۰۰۰ ریال، کمیسیون ۱۵٪):
+نمونه حرکت (پرداخت ۱٬۰۰۰٬۰۰۰ تومان، کمیسیون ۱۵٪؛ همهٔ مبالغ تومان‌اند):
 1. `payment_capture`: Dr `psp_clearing` 1,000,000 / Cr `escrow` 1,000,000
 2. `escrow_release` + `commission` پس از تکمیل: Dr `escrow` 1,000,000 / Cr `user_wallet(expert)` 850,000 / Cr `platform_revenue` 150,000
 3. `withdrawal`: Dr `user_wallet(expert)` X / Cr `payout_clearing` X
@@ -619,7 +650,7 @@ UQ: `(wallet_id, idempotency_key)`. ایندکس: `(status, created_at)`.
 
 ---
 
-## 13. ماژول subscriptions (اشتراک‌ها)
+## 13. ماژول subscriptions (اشتراک‌ها) 🔜 پس از MVP
 
 ### subscriptions_plans
 `id`, `code varchar(48) UQ`, `audience varchar(12)` (`expert`,`organization`,`client`), `name_fa`, `name_en NULL`, `price_amount bigint`, `currency`, `interval varchar(8)` (`month`,`year`), `features jsonb`, `is_active`, `created_at`.
@@ -640,7 +671,7 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 
 ---
 
-## 14. ماژول social (شبکه اجتماعی)
+## 14. ماژول social (شبکه اجتماعی) 🔜 پس از MVP (فاز 07)
 
 ### social_posts
 | فیلد | نوع | توضیح |
@@ -678,7 +709,7 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 
 ---
 
-## 15. ماژول forums (انجمن و پرسش‌وپاسخ)
+## 15. ماژول forums (انجمن و پرسش‌وپاسخ) 🔜 پس از MVP (فاز 07)
 
 ### forums_forums
 `id`, `slug UQ`, `name`, `description`, `category_id NULL FK`, `rules text`, `is_active`, `created_by`, `created_at`.
@@ -710,7 +741,7 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 
 ---
 
-## 16. ماژول reviews (امتیاز و تجربه)
+## 16. ماژول reviews (امتیاز و تجربه) 🔜 پس از MVP (فاز 07؛ OQ-06)
 
 ### reviews_reviews
 | فیلد | نوع | توضیح |
@@ -734,7 +765,7 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 
 ---
 
-## 17. ماژول learning (آموزش)
+## 17. ماژول learning (آموزش) 🔜 پس از MVP (فاز 08)
 
 ### learning_courses
 `id`, `expert_id FK`, `organization_id NULL`, `slug UQ`, `title varchar(200)`, `summary text`, `description text`, `category_id NULL FK`, `price_amount bigint NN default 0`, `currency`, `status` (`draft`,`in_review`,`published`,`archived`), `cover_file_id NULL`, `level varchar(12) NULL`, `total_duration_s int default 0`, `enrollment_count int default 0`, `rating_avg numeric(3,2)`, `search_vector`, timestamps, `deleted_at`. ایندکس: `(status, category_id)`, GIN `search_vector`.
@@ -759,7 +790,7 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 
 ---
 
-## 18. ماژول organizations (سازمان‌ها)
+## 18. ماژول organizations (سازمان‌ها) 🔜 پس از MVP (فاز 09)
 
 ### organizations_organizations
 | فیلد | نوع | توضیح |
@@ -788,7 +819,9 @@ UQ جزئی: یک اشتراک فعال برای `(subject_type, subject_id, pla
 
 ---
 
-## 19. ماژول projects (بازار پروژه‌های تخصصی)
+## 19. ماژول projects (بازار پروژه‌های تخصصی) 🔜 پس از MVP (فاز 09؛ D-20)
+
+> طراحی آینده. طبق D-20 این جدول‌ها و APIها در MVP ایجاد نمی‌شوند؛ ماژول در معماری حفظ شده است. مبالغ این بخش نیز تومان صحیح‌اند (D-19).
 
 ### projects_projects
 | فیلد | نوع | توضیح |
@@ -838,7 +871,9 @@ UQ: `(project_id, expert_id)`. ایندکس: `(project_id, status)`, `(expert_id
 
 ---
 
-## 20. ماژول notifications (اعلان‌ها)
+## 20. ماژول notifications (اعلان‌ها) — MVP حداقلی
+
+> در MVP: `notifications_notifications` و `notifications_deliveries` (OQ-08). `notifications_preferences` اختیاری/پس از MVP؛ تا آن زمان پیش‌فرض‌ها ثابت‌اند.
 
 ### notifications_notifications
 `id`, `user_id FK`, `kind varchar(48)` (مثلاً `booking.confirmed`), `title varchar(160)`, `body text`, `data jsonb`, `created_at`, `read_at NULL`. ایندکس: `(user_id, created_at DESC)`, `(user_id) WHERE read_at IS NULL`.
@@ -851,7 +886,9 @@ UQ: `(project_id, expert_id)`. ایندکس: `(project_id, status)`, `(expert_id
 
 ---
 
-## 21. ماژول moderation (نظارت، تخلفات و پشتیبانی)
+## 21. ماژول moderation (نظارت، تخلفات و پشتیبانی) 🔜 پس از MVP (OQ-07)
+
+> طراحی آینده؛ شامل `moderation_*` و `support_*`. در MVP اختلاف مشاوره با وضعیت `disputed` در `consultations_*` و اقدام ادمین (FR-ADM-06) رسیدگی می‌شود.
 
 ### moderation_reports
 | فیلد | نوع | توضیح |
@@ -913,7 +950,7 @@ PK `(id, occurred_at)`. پارتیشن‌بندی RANGE روی `occurred_at`. ا
 
 ---
 
-## 23. ماژول search و ai
+## 23. ماژول search (MVP) و ai (🔜 پس از MVP)
 
 - **search**: جدول مجزا ندارد؛ از ستون‌های `search_vector` (GIN) و ایندکس‌های `pg_trgm` روی `experts_profiles`, `social_posts`, `forums_threads`, `learning_courses`, `projects_projects` استفاده می‌کند. نرمال‌سازی فارسی (یکسان‌سازی «ي/ی»، «ك/ک»، حذف اعراب و کشیده، نیم‌فاصله) در service پیش از ساخت `tsvector`. تنظیمات پیکربندی زبان FTS در Phase 04 تعیین می‌شود (پیکربندی `simple` + نرمال‌سازی؛ DECISIONS: P-07).
 - **ai** (Phase 10، برنامه‌ریزی‌شده): `ai_embeddings(id, object_type, object_id, model varchar, dim smallint, embedding vector(N), content_hash char(64), created_at)` با UQ `(object_type, object_id, model)` و ایندکس HNSW/IVFFlat؛ نیازمند افزونهٔ `vector`. `ai_query_logs(id, user_id NULL, query_hash, model, created_at)` بدون ذخیرهٔ متن خام داده‌ی حساس. وابسته به تصمیم‌های OQ-AI.
@@ -921,6 +958,8 @@ PK `(id, occurred_at)`. پارتیشن‌بندی RANGE روی `occurred_at`. ا
 ---
 
 ## 24. نمای ارتباطات اصلی (ER خلاصه)
+
+> روابط مربوط به ماژول‌های 🔜 (social، forums، reviews، learning، organizations، projects، moderation، subscriptions، ai) طراحی آینده‌اند و در MVP ایجاد نمی‌شوند. رابطهٔ `booking/consultations → payments_orders` در MVP تا فاز 06 بدون FK است.
 
 ```
 identity_users 1─1 experts_profiles 1─* experts_services
@@ -957,6 +996,8 @@ audit_events / audit_security_events ← همهٔ ماژول‌ها (از طری
 | حساب غیرفعال | ناشناس‌سازی اطلاعات شخصی؛ حفظ ارجاع به رکوردهای مالی/حسابرسی با شناسهٔ ناشناس |
 
 ## 26. چک‌لیست پیاده‌سازی (Phase 01+)
+
+0. در MVP فقط جدول‌های ماژول‌های MVP (§0.1) مهاجرت می‌شوند؛ هیچ جدول 🔜 ایجاد نمی‌شود. CHECK مقدار `currency = 'IRT'` و `payments_orders.kind` طبق D-19 و §0.1 اعمال شود.
 
 1. فعال‌سازی افزونه‌ها (`pg_trgm`, `btree_gist`) در اولین مهاجرت.
 2. ایجاد مدل پایهٔ انتزاعی (UUID PK، `created_at`, `updated_at`).
