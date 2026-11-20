@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Added — Phase 01 (در حال انجام؛ اعتبارسنجی محیط واقعی باقی‌مانده) — 2026-11-20
+- `backend/`: اسکلت Django 5.2 LTS (`config/settings/{base,dev,test,prod}`)، `apps/common` (مدل پایه UUIDv4، `IdempotencyKey`، `OutboxEvent`، سرویس‌های idempotency/outbox، middleware `X-Request-ID`، قالب خطا، صفحه‌بندی cursor، `health/live|ready`، OpenAPI با drf-spectacular، فیلد مبلغ `TomanField`/`TomanAmountField` با قاعدهٔ `_toman`)، Celery (worker/beat، تسک outbox)، migrationهای `0001_extensions` و `0002`.
+- `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
+- تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
+- `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 PENDING VERIFICATION)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+- **Phase 01 تکمیل‌شده نیست:** Docker، PostgreSQL، Redis، migration، CI و تست‌های integration اجرا نشده‌اند.
+
 ### Added — Phase 00 (2026-11-19)
 - مستندات پایه: `README.md`, `CLAUDE.md`, `CHANGELOG.md`, `NEXT.md`
 - `docs/SRS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/SECURITY.md`

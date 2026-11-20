@@ -98,6 +98,7 @@
 - کلاینت برای هر «قصد» یک UUID تولید و با هر تلاش مجدد همان را می‌فرستد.
 - سرور (`common_idempotency_keys`): کلید جدید ⇒ اجرا و ذخیرهٔ پاسخ؛ کلید تکراری با بدنهٔ یکسان ⇒ بازگرداندن پاسخ ذخیره‌شده (هدر `Idempotent-Replayed: true`)؛ بدنهٔ متفاوت ⇒ `422 idempotency_key_reuse`؛ درخواست در حال اجرا ⇒ `409 conflict` با `Retry-After`.
 - مدت نگهداری: حداقل ۲۴ ساعت.
+- **رفتار پیاده‌سازی‌شده (Phase 01، `apps/common`):** هدر باید UUIDv4 باشد (نبود ⇒ `400 idempotency_key_required`، نامعتبر ⇒ `400 validation_error`)؛ اثر کسب‌وکار و ذخیرهٔ پاسخ در یک تراکنش commit می‌شوند؛ پاسخ بازپخش‌شده هدر `Idempotent-Replayed: true` دارد؛ همان کلید با بدنهٔ دیگر ⇒ `422 idempotency_key_reuse`؛ هم‌زمانی با درخواست در حال اجرا ⇒ `409 conflict` + `Retry-After`؛ اگر handler با خطا تمام شود کلید آزاد می‌شود (تلاش مجدد مجاز)؛ اجارهٔ درخواست رهاشده پس از انقضا قابل بازیابی است.
 
 ## 8. محدودیت نرخ (پیشنهادی)
 
@@ -251,7 +252,7 @@ Idempotency-Key: 3f0c…
 هر endpoint ادمین یک مجوز مشخص دارد؛ تغییرات مدیریتی در `audit_events` ثبت می‌شوند.
 
 ### 9.12 سلامت و متادیتا 🟢
-`GET /api/v1/health/live`, `GET /api/v1/health/ready` (بدون احراز؛ بدون افشای جزئیات داخلی), `GET /api/v1/meta/app-config` (حداقل نسخهٔ اپ، پرچم‌های ویژگی).
+`GET /api/v1/health/live` ⇒ `200 {"data":{"status":"ok"}}`؛ `GET /api/v1/health/ready` ⇒ `200 {"data":{"status":"ready"}}` یا `503` با پوشش خطا (`service_unavailable`، `details[].field` ∈ `database|redis`) (بدون احراز؛ بدون افشای جزئیات اتصال)؛ هر پاسخ `X-Request-ID` دارد (ورودی معتبر `[A-Za-z0-9._-]{8,64}` حفظ، در غیر این‌صورت UUIDv4 جدید). `GET /api/v1/schema/` و `/api/v1/docs/` در dev/test فعال‌اند و در prod تا Phase 02 (احراز) ممنوع‌اند. هر view بدون `permission_classes` صریح پیش‌فرض `DenyAll` است. `GET /api/v1/meta/app-config` (حداقل نسخهٔ اپ، پرچم‌های ویژگی).
 
 ## 10. فایل‌ها
 

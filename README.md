@@ -66,4 +66,14 @@
 
 ## شروع
 
-هنوز کدی برای اجرا وجود ندارد. مراحل پیاده‌سازی از Phase 01 در [`docs/ROADMAP.md`](docs/ROADMAP.md) تعریف شده و فقط پس از تأیید مالک پروژه آغاز می‌شود.
+> **وضعیت Phase 01: در حال انجام / اعتبارسنجی محیط واقعی باقی‌مانده.** کد پایه (Django، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` نوشته شده ولی Docker، PostgreSQL، Redis، migration و CI هنوز اجرا نشده‌اند؛ فهرست دقیق: [`docs/qa/PHASE-01-ENV-CHECKLIST.md`](docs/qa/PHASE-01-ENV-CHECKLIST.md).
+
+### راه‌اندازی محلی (پس از اعتبارسنجی؛ نیازمند Docker)
+```bash
+cp .env.example .env                       # مقادیر ساختگی؛ .env هرگز commit نمی‌شود
+docker compose --env-file .env -f deploy/compose/compose.dev.yml up --build
+curl http://localhost:8000/api/v1/health/ready
+```
+بدون Docker: PostgreSQL و Redis محلی + `cd backend && pip install ".[dev]" && python manage.py migrate && pytest` (با `DATABASE_URL`/`REDIS_URL` در `.env.example`).
+
+نسخه‌های ابزار و وضعیت تأیید آن‌ها: `docs/DECISIONS.md` §1.2 (V-01..V-04).

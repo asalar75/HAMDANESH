@@ -1,0 +1,98 @@
+# CI (P-13). Action versions are major tags; exact SHA pinning is PENDING VERIFICATION (V-04):
+# the GitHub API was unreachable when this file was written. Nothing here has been executed yet.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main, "hamdanesh-phase-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  GITLEAKS_VERSION: "8.28.0"   # PENDING VERIFICATION (V-04)
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: backend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/pyproject.toml}
+      - run: pip install ".[dev]"
+      - name: ruff lint
+        run: ruff check .
+      - name: ruff format check
+        run: ruff format --check .
+      - name: mypy (gradual)
+        run: mypy apps config tests
+      - name: import-linter (P-02 module boundaries)
+        run: lint-imports
+
+  test:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: backend}}
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env: {POSTGRES_DB: hamdanesh, POSTGRES_USER: hamdanesh, POSTGRES_PASSWORD: ci-only-password}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hamdanesh" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8.4-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DATABASE_URL: postgres://hamdanesh:ci-only-password@localhost:5432/hamdanesh
+      REDIS_URL: redis://localhost:6379/1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/pyproject.toml}
+      - run: pip install ".[dev]"
+      - name: migrations are in sync with models
+        run: python manage.py makemigrations --check --dry-run
+      - name: apply migrations on a clean database
+        run: python manage.py migrate --noinput
+      - name: OpenAPI schema validates
+        run: python manage.py spectacular --validate --file /tmp/schema.yml
+      - name: tests (unit + integration + api)
+        run: pytest
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}   # gitleaks scans history
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}"}
+      - name: pip-audit (Python dependencies)
+        run: |
+          pip install "./backend[dev]"
+          pip-audit --skip-editable
+      - name: gitleaks (redacted output; secrets are never printed)
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf gitleaks.tgz gitleaks
+          ./gitleaks detect --source . --redact --no-banner --exit-code 1
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build backend image
+        run: docker build -f deploy/docker/Dockerfile.backend -t hamdanesh-backend:ci backend
+      - name: compose file is valid
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f deploy/compose/compose.dev.yml config --quiet

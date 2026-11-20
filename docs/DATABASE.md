@@ -76,7 +76,7 @@
 | created_at | timestamptz NN | |
 | expires_at | timestamptz NN | معمولاً +24h تا +7d |
 
-UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE برای null). ایندکس: `expires_at` (پاک‌سازی).
+UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE برای null). ایندکس: `expires_at` (پاک‌سازی). **پیاده‌سازی Phase 01:** `UniqueConstraint(nulls_distinct=False)`؛ `user_id` تا Phase 02 بدون FK (جدول identity وجود ندارد)؛ `expires_at` برای `in_progress` مهلت اجاره (پیش‌فرض ۳۰۰ ثانیه، بازیابی پس از crash) و برای `completed` مهلت نگهداری (پیش‌فرض ۸۶۴۰۰ ثانیه) است؛ CHECK روی `status`.
 
 ### common_outbox_events
 | فیلد | نوع | توضیح |
@@ -89,7 +89,11 @@ UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE بر
 | created_at | timestamptz NN | |
 | published_at | timestamptz NULL | |
 | attempts | integer NN default 0 | |
-ایندکس: `(published_at) WHERE published_at IS NULL`, `(created_at)`.
+| status | varchar(16) NN default 'pending' | `pending`/`processing`/`published`/`failed` (CHECK) — افزودهٔ Phase 01 |
+| available_at | timestamptz NN | زمان ازسرگیری بعدی (backoff) — افزودهٔ Phase 01 |
+| locked_until | timestamptz NULL | اجارهٔ claim؛ بازیابی ردیف‌های رهاشده — افزودهٔ Phase 01 |
+| last_error | varchar(200) NN default '' | فقط نوع خطا، بدون payload/راز — افزودهٔ Phase 01 |
+ایندکس: `(available_at) WHERE status IN ('pending','processing')`, `(created_at)`. (پیاده‌سازی Phase 01 به‌جای ایندکس `published_at IS NULL`؛ `published_at` همچنان ثبت می‌شود.) ارسال حداقل‌یک‌بار؛ مصرف‌کننده باید idempotent باشد؛ claim با `FOR UPDATE SKIP LOCKED`.
 
 ---
 

@@ -50,6 +50,9 @@ deploy/
 .env.example  ← فقط نام کلیدها و مقادیر ساختگی
 ```
 
+### 4.1 اجرای محلی (Phase 01)
+`deploy/docker/Dockerfile.backend` (چندمرحله‌ای، کاربر غیرroot، HEALTHCHECK) و `deploy/compose/compose.dev.yml` (db، redis، minio، migrate، backend، worker، beat؛ پورت‌ها فقط روی `127.0.0.1`). تنظیمات: `config.settings.{dev,test,prod}`؛ `manage.py` پیش‌فرض dev، ولی `asgi/wsgi` و ایمیج پیش‌فرض **prod**‌اند. prod بدون `DJANGO_SECRET_KEY` و `DJANGO_ALLOWED_HOSTS` بالا نمی‌آید. CORS فعلاً فعال نیست (هیچ کلاینت cross-origin وجود ندارد)؛ فعال‌سازی صریح در مرحلهٔ ادمین‌وب. **هیچ‌یک از این‌ها هنوز اجرا نشده است** (`docs/qa/PHASE-01-ENV-CHECKLIST.md`).
+
 ## 5. پیکربندی و رازها
 
 - متغیرها (نمونهٔ نام‌ها): `DJANGO_SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_PRIVATE`, `S3_BUCKET_PUBLIC`, `JWT_SIGNING_KEY`, `FIELD_ENCRYPTION_KEY`, `OTP_PROVIDER_*` (OQ-SMS), `PSP_*`, `SENTRY_DSN` (اختیاری).

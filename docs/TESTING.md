@@ -89,6 +89,8 @@
 | مهاجرت | `makemigrations --check` + اجرا از صفر | بدون مهاجرت ناقص |
 | E2E (شبانه) | integration_test/Playwright | سبز یا ثبت تیکت |
 
+**اجرای محلی (Phase 01):** `cd backend`؛ `ruff check . && ruff format --check . && mypy apps config tests && lint-imports`؛ تست‌ها: `pytest -m unit` (بدون سرویس)، `pytest -m "integration or api"` (نیازمند PostgreSQL و Redis واقعی)؛ نشانگرها در `backend/pyproject.toml`. تست‌های همروندی Idempotency/outbox و round-trip Celery↔Redis فقط روی سرویس واقعی معنا دارند؛ تست خرابی Redis/DB در `ready` با monkeypatch شبیه‌سازی شده و **اثبات قطع واقعی نیست** (آن در Compose با توقف سرویس انجام می‌شود).
+
 **حداقل CI در Phase 01 (P-13):** lint، تست‌های موجود، `pip-audit`، `gitleaks`؛ به‌علاوهٔ `import-linter` و اعتبارسنجی OpenAPI (P-02، P-03). بقیهٔ ردیف‌ها با پیشرفت فازها اضافه می‌شوند.
 
 Pull Request بدون سبز بودن دروازه‌ها ادغام نمی‌شود. روی `main` فقط از طریق PR با تأیید مالک.
