@@ -51,7 +51,7 @@ deploy/
 ```
 
 ### 4.1 اجرای محلی (Phase 01)
-`deploy/docker/Dockerfile.backend` (چندمرحله‌ای، کاربر غیرroot، HEALTHCHECK) و `deploy/compose/compose.dev.yml` (db، redis، minio، migrate، backend، worker، beat؛ پورت‌ها فقط روی `127.0.0.1`). تنظیمات: `config.settings.{dev,test,prod}`؛ `manage.py` پیش‌فرض dev، ولی `asgi/wsgi` و ایمیج پیش‌فرض **prod**‌اند. prod بدون `DJANGO_SECRET_KEY` و `DJANGO_ALLOWED_HOSTS` بالا نمی‌آید. CORS فعلاً فعال نیست (هیچ کلاینت cross-origin وجود ندارد)؛ فعال‌سازی صریح در مرحلهٔ ادمین‌وب. **هیچ‌یک از این‌ها هنوز اجرا نشده است** (`docs/qa/PHASE-01-ENV-CHECKLIST.md`).
+`deploy/docker/Dockerfile.backend` (چندمرحله‌ای، کاربر غیرroot، HEALTHCHECK) و `deploy/compose/compose.dev.yml` (db، redis، minio، migrate، backend، worker، beat؛ پورت‌ها فقط روی `127.0.0.1`). تنظیمات: `config.settings.{dev,test,prod}`؛ `manage.py` پیش‌فرض dev، ولی `asgi/wsgi` و ایمیج پیش‌فرض **prod**‌اند. prod بدون `DJANGO_SECRET_KEY` و `DJANGO_ALLOWED_HOSTS` بالا نمی‌آید. CORS فعلاً فعال نیست (هیچ کلاینت cross-origin وجود ندارد)؛ فعال‌سازی صریح در مرحلهٔ ادمین‌وب. نکات امنیتی: `DJANGO_ALLOWED_HOSTS` در prod باید شامل میزبانی باشد که HEALTHCHECK ایمیج با هدر `Host` می‌فرستد (اولین مقدار فهرست)؛ `SECURE_PROXY_SSL_HEADER` فقط پشت reverse proxy مورد اعتماد معتبر است (سرویس نباید مستقیم در اینترنت باشد)؛ `CsrfViewMiddleware` عمداً نصب نیست چون نه session داریم نه cookie-auth — با تصمیم احراز هویت در Phase 02 بازبینی شود. **هیچ‌یک از این‌ها هنوز اجرا نشده است** (`docs/qa/PHASE-01-ENV-CHECKLIST.md`).
 
 ## 5. پیکربندی و رازها
 

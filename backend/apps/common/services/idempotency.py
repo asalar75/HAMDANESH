@@ -10,8 +10,6 @@ Semantics
   effect and the stored response commit atomically.
 """
 
-import hashlib
-import json
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,9 +21,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.common.exceptions import ApiError
+from apps.common.fingerprint import normalize_key
 from apps.common.models import IdempotencyKey
-
-MAX_KEY_LENGTH = 128
 
 
 @dataclass(frozen=True)
@@ -43,16 +40,8 @@ def validate_key(raw: str | None, *, required: bool = True) -> str | None:
                 "idempotency_key_required", "هدر Idempotency-Key الزامی است.", status_code=400
             )
         return None
-    try:
-        parsed = uuid.UUID(raw)
-    except ValueError:
-        parsed = None
-    if (
-        parsed is None
-        or parsed.version != 4
-        or str(parsed) != raw.lower()
-        or len(raw) > MAX_KEY_LENGTH
-    ):
+    key = normalize_key(raw)
+    if key is None:
         raise ApiError(
             "validation_error",
             "Idempotency-Key باید یک UUIDv4 معتبر باشد.",
@@ -61,21 +50,7 @@ def validate_key(raw: str | None, *, required: bool = True) -> str | None:
                 {"field": "Idempotency-Key", "code": "invalid", "message": "UUIDv4 معتبر نیست."}
             ],
         )
-    return str(parsed)
-
-
-def request_fingerprint(method: str, path: str, body: bytes) -> str:
-    """SHA-256 over method, path and the canonical JSON body (raw bytes if not JSON)."""
-    try:
-        canonical = json.dumps(
-            json.loads(body or b"null"), sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        ).encode()
-    except (ValueError, UnicodeDecodeError):
-        canonical = body
-    digest = hashlib.sha256()
-    for part in (method.upper().encode(), b"\0", path.encode(), b"\0", canonical):
-        digest.update(part)
-    return digest.hexdigest()
+    return key
 
 
 def _conflict(retry_after: int) -> ApiError:
@@ -95,6 +70,18 @@ def _reuse_error() -> ApiError:
     )
 
 
+class LeaseLost(ApiError):
+    """The lease on an in-progress key was taken over by another request while this one ran."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "conflict",
+            "پردازش این درخواست توسط تلاش دیگری جایگزین شد؛ دوباره تلاش کنید.",
+            status_code=409,
+            headers={"Retry-After": "1"},
+        )
+
+
 def execute(
     *,
     key: str,
@@ -105,9 +92,16 @@ def execute(
     handler: Callable[[], tuple[int, Any]],
     resource_type: str = "",
 ) -> IdempotentResult:
-    """Run ``handler`` at most once for (user, method, path, key). Returns (status, JSON body)."""
+    """Run ``handler`` at most once for (user, method, path, key). Returns (status, JSON body).
+
+    Ownership: the lease deadline stored in ``expires_at`` identifies the current owner. Every
+    later write (completion, release) is conditional on that exact deadline, so a slow request
+    whose lease was taken over can neither overwrite nor delete the new owner's row; its own
+    transaction (business effects included) is rolled back via ``LeaseLost``.
+    """
     lease = timedelta(seconds=settings.IDEMPOTENCY_LEASE_SECONDS)
     now = timezone.now()
+    deadline = now + lease
     scope = {"user_id": user_id, "method": method, "path": path, "key": key}
 
     try:
@@ -116,12 +110,28 @@ def execute(
                 **scope,
                 request_hash=request_hash,
                 status=IdempotencyKey.Status.IN_PROGRESS,
-                expires_at=now + lease,
+                expires_at=deadline,
             )
     except IntegrityError:
         existing = IdempotencyKey.objects.filter(**scope).first()
         if existing is None:  # deleted between the two statements: ask the client to retry
             raise _conflict(1) from None
+        if existing.status == IdempotencyKey.Status.COMPLETED and existing.expires_at <= now:
+            # Retention elapsed: the key is reusable. Remove the stale row and start over.
+            IdempotencyKey.objects.filter(
+                pk=existing.pk,
+                status=IdempotencyKey.Status.COMPLETED,
+                expires_at=existing.expires_at,
+            ).delete()
+            return execute(
+                key=key,
+                user_id=user_id,
+                method=method,
+                path=path,
+                request_hash=request_hash,
+                handler=handler,
+                resource_type=resource_type,
+            )
         if existing.request_hash != request_hash:
             raise _reuse_error() from None
         if existing.status == IdempotencyKey.Status.COMPLETED:
@@ -130,28 +140,32 @@ def execute(
         taken = IdempotencyKey.objects.filter(
             pk=existing.pk,
             status=IdempotencyKey.Status.IN_PROGRESS,
+            expires_at=existing.expires_at,
             expires_at__lte=now,
-        ).update(expires_at=now + lease)
+        ).update(expires_at=deadline)
         if taken != 1:
             remaining = int((existing.expires_at - now).total_seconds())
             raise _conflict(remaining) from None
         record = existing
 
+    owned = IdempotencyKey.objects.filter(
+        pk=record.pk, status=IdempotencyKey.Status.IN_PROGRESS, expires_at=deadline
+    )
     try:
         with transaction.atomic():
             status, body = handler()
-            IdempotencyKey.objects.filter(pk=record.pk).update(
+            completed = owned.update(
                 status=IdempotencyKey.Status.COMPLETED,
                 response_status=status,
                 response_body=body,
                 resource_type=resource_type,
                 expires_at=timezone.now() + timedelta(seconds=settings.IDEMPOTENCY_TTL_SECONDS),
             )
+            if completed != 1:
+                raise LeaseLost  # rolls back the handler's effects too
     except BaseException:
-        # Nothing was committed by the handler's transaction; free the key so the client can retry.
-        IdempotencyKey.objects.filter(
-            pk=record.pk, status=IdempotencyKey.Status.IN_PROGRESS
-        ).delete()
+        # The handler's transaction rolled back; free the key (only if still ours) for a retry.
+        owned.delete()
         raise
     return IdempotentResult(status, body, False)
 

@@ -76,7 +76,7 @@
 | created_at | timestamptz NN | |
 | expires_at | timestamptz NN | معمولاً +24h تا +7d |
 
-UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE برای null). ایندکس: `expires_at` (پاک‌سازی). **پیاده‌سازی Phase 01:** `UniqueConstraint(nulls_distinct=False)`؛ `user_id` تا Phase 02 بدون FK (جدول identity وجود ندارد)؛ `expires_at` برای `in_progress` مهلت اجاره (پیش‌فرض ۳۰۰ ثانیه، بازیابی پس از crash) و برای `completed` مهلت نگهداری (پیش‌فرض ۸۶۴۰۰ ثانیه) است؛ CHECK روی `status`.
+UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE برای null). ایندکس: `expires_at` (پاک‌سازی). **پیاده‌سازی Phase 01:** `UniqueConstraint(nulls_distinct=False)`؛ `user_id` تا Phase 02 بدون FK (جدول identity وجود ندارد)؛ `expires_at` برای `in_progress` مهلت اجاره (پیش‌فرض ۳۰۰ ثانیه، بازیابی پس از crash) و برای `completed` مهلت نگهداری (پیش‌فرض ۸۶۴۰۰ ثانیه) است؛ CHECK روی `status`. مالکیت اجاره با مقدار دقیق `expires_at` (compare-and-swap) مشخص می‌شود؛ درخواستی که اجاره‌اش را از دست داده تراکنش handler را rollback می‌کند (`409`) و ردیف مالک جدید را تغییر یا حذف نمی‌کند.
 
 ### common_outbox_events
 | فیلد | نوع | توضیح |

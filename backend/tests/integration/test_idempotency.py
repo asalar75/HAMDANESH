@@ -146,3 +146,37 @@ def test_concurrent_requests_execute_handler_once():
     assert [o for o in outcomes if o[0] == "ok" and o[2] is False] == [("ok", 201, False)]
     # after completion a further call replays
     assert _run(key, handler).replayed
+
+
+@pytest.mark.django_db
+def test_completed_key_past_retention_is_reusable_even_with_a_new_body():
+    key = str(uuid.uuid4())
+    _run(key, lambda: (200, {"v": 1}), body_hash="a")
+    IdempotencyKey.objects.filter(key=key).update(expires_at=timezone.now() - timedelta(seconds=1))
+    result = _run(key, lambda: (201, {"v": 2}), body_hash="b")
+    assert (result.status, result.body, result.replayed) == (201, {"v": 2}, False)
+    assert IdempotencyKey.objects.filter(key=key).count() == 1
+
+
+@pytest.mark.django_db
+def test_request_that_lost_its_lease_rolls_back_and_does_not_touch_the_new_owner():
+    from apps.common.models import OutboxEvent
+
+    key = str(uuid.uuid4())
+
+    def slow_handler():
+        OutboxEvent.objects.create(
+            aggregate_type="t", aggregate_id=uuid.uuid4(), event_type="e", payload={}
+        )  # a business effect inside the handler's transaction
+        # Meanwhile another request took the lease over (new deadline).
+        IdempotencyKey.objects.filter(key=key).update(
+            expires_at=timezone.now() + timedelta(seconds=999)
+        )
+        return 201, {"data": "late"}
+
+    with pytest.raises(ApiError) as info:
+        _run(key, slow_handler)
+    assert info.value.status_code == 409
+    assert OutboxEvent.objects.count() == 0  # business effect rolled back
+    row = IdempotencyKey.objects.get(key=key)  # the new owner's row is still there, untouched
+    assert row.status == "in_progress"

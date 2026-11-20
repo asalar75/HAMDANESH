@@ -70,6 +70,16 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {"default": parse_database_url(env("DATABASE_URL"))}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"  # unused: all PKs are explicit UUIDv4
 
+# Needed only by the Swagger UI page of drf-spectacular (dev/test); no project templates exist.
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},
+    }
+]
+STATIC_URL = "/static/"
+
 LANGUAGE_CODE = "fa"
 TIME_ZONE = "UTC"  # DB and API are UTC; Jalali display happens in clients
 USE_TZ = True

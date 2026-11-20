@@ -96,3 +96,23 @@ def test_money_field_name_must_end_with_toman():
 
     with pytest.raises(ValueError, match="_toman"):
         Bad().fields  # noqa: B018 - binding triggers the name check
+
+
+@URLS
+def test_same_key_with_only_a_different_query_string_is_422(client):
+    key = str(uuid.uuid4())
+    body = json.dumps({"price_toman": 10})
+    first = client.post(
+        "/api/v1/test/echo?mode=a",
+        data=body,
+        content_type="application/json",
+        headers={"Idempotency-Key": key},
+    )
+    second = client.post(
+        "/api/v1/test/echo?mode=b",
+        data=body,
+        content_type="application/json",
+        headers={"Idempotency-Key": key},
+    )
+    assert first.status_code == 201
+    assert second.status_code == 422

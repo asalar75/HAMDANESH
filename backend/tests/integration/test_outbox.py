@@ -45,7 +45,7 @@ def test_publish_success_marks_published():
     seen = []
     outbox.register_handler("test.event", lambda e: seen.append(e.payload))
     _record(payload={"a": 1})
-    assert outbox.publish_pending() == {"published": 1, "retried": 0, "failed": 0}
+    assert outbox.publish_pending() == {"published": 1, "retried": 0, "failed": 0, "lost": 0}
     event = OutboxEvent.objects.get()
     assert (event.status, event.attempts, seen) == ("published", 1, [{"a": 1}])
     assert event.published_at is not None
@@ -64,7 +64,7 @@ def test_failure_retries_with_backoff_then_fails():
     event = OutboxEvent.objects.get()
     assert (event.status, event.attempts, event.last_error) == ("pending", 1, "ValueError")
     assert event.available_at > timezone.now()  # backoff: not due yet
-    assert outbox.publish_pending() == {"published": 0, "retried": 0, "failed": 0}
+    assert outbox.publish_pending() == {"published": 0, "retried": 0, "failed": 0, "lost": 0}
 
     for _ in range(2):  # make it due again twice -> attempts 2, 3
         OutboxEvent.objects.update(available_at=timezone.now() - timedelta(seconds=1))
@@ -121,3 +121,32 @@ def test_concurrent_workers_never_process_same_event_twice():
     assert len(processed) == 40
     assert len(set(processed)) == 40  # no duplicates
     assert OutboxEvent.objects.filter(status="published").count() == 40
+
+
+@pytest.mark.django_db
+def test_handler_keyerror_is_a_failure_not_misreported_as_missing_handler():
+    def buggy(_event):
+        raise KeyError("x")
+
+    outbox.register_handler("test.event", buggy)
+    _record()
+    outbox.publish_pending()
+    assert OutboxEvent.objects.get().last_error == "KeyError"
+
+
+@pytest.mark.django_db
+def test_slow_worker_that_lost_its_lease_cannot_overwrite_the_new_owner():
+    """A takes the event, its lease expires, B reclaims it; A's late result must be ignored."""
+
+    def slow_then_reclaimed(event):
+        # Simulate another worker reclaiming the event while this handler is still running.
+        OutboxEvent.objects.filter(pk=event.pk).update(
+            locked_until=timezone.now() + timedelta(seconds=999), attempts=99
+        )
+
+    outbox.register_handler("test.event", slow_then_reclaimed)
+    _record()
+    counters = outbox.publish_pending()
+    assert counters["lost"] == 1 and counters["published"] == 0
+    event = OutboxEvent.objects.get()
+    assert (event.status, event.attempts) == ("processing", 99)  # untouched by the stale worker

@@ -17,22 +17,42 @@
 | نسخهٔ Actions (`checkout@v4`, `setup-python@v5`)، gitleaks `8.28.0`، تگ MinIO | **PENDING VERIFICATION** | GitHub API در دسترس نبود |
 | lockfile / pin دقیق | **PENDING VERIFICATION** | نیازمند شبکه |
 
-## 3. فرمان‌های واقعاً اجراشده و نتیجه
+## 3. یافته‌های ممیزی ایستا (دور 2) و اصلاحات
+شدت: Important = رفتار نادرست/ناامن قابل‌اثبات از روی کد؛ Medium؛ Low. **هیچ‌یک از اصلاحات روی Django/PostgreSQL اجرا نشده‌اند**؛ فقط تست‌های pure با اجرای واقعی PASS شده‌اند.
+
+| # | شدت | یافته | اصلاح | شاهد |
+|---|---|---|---|---|
+| F-01 | Important | `config/celery.py` با `setdefault(DJANGO_SETTINGS_MODULE, dev)` هنگام `import config` پیش از `wsgi/asgi` اجرا می‌شود؛ پس بدون متغیر محیطی، prod به‌جای تنظیمات **prod** با **dev** بالا می‌آمد | حذف setdefault؛ تنظیمات باید از محیط بیاید | تست unit `test_celery_module_must_not_set_a_default_settings_module` اجرا و PASS؛ روی کد قدیمی FAIL می‌شد (بررسی شد). تست‌های subprocess api: NOT RUN |
+| F-02 | Important | Idempotency: درخواست کند که lease‌اش منقضی و توسط درخواست دیگر take-over شده بود می‌توانست پاسخ را overwrite کند یا ردیف مالک جدید را حذف کند؛ اثر کسب‌وکار دوباره commit می‌شد | مالکیت با `expires_at` دقیق (CAS) برای take-over، completion و release؛ `LeaseLost` ⇒ rollback تراکنش handler و 409 | تست integration `test_request_that_lost_its_lease_*`: NOT RUN |
+| F-03 | Important | Outbox: worker کند پس از take-over lease می‌توانست وضعیت را overwrite کند | به‌روزرسانی‌های نهایی مشروط به `status=processing` و `locked_until` همان claim؛ شمارندهٔ `lost` | تست `test_slow_worker_that_lost_its_lease_*`: NOT RUN |
+| F-04 | Medium | هر `LookupError/KeyError` در handler به‌اشتباه `no_handler` گزارش می‌شد | `NoHandlerError` اختصاصی | تست `test_handler_keyerror_*`: NOT RUN |
+| F-05 | Medium | کلید completed پس از پایان نگهداری تا purge همچنان replay/422 می‌داد | کلید منقضی حذف و دوباره قابل استفاده است | تست `test_completed_key_past_retention_*`: NOT RUN |
+| F-06 | Medium | اثرانگشت درخواست query string را نادیده می‌گرفت و بخش‌ها بدون مرز الحاق می‌شدند | افزودن query + پیشوند طول؛ ماژول pure `fingerprint.py` | 29 تست unit جدید PASS (+ `test_same_key_with_only_a_different_query_string_is_422`: NOT RUN) |
+| F-07 | Medium | Swagger UI (drf-spectacular) به `TEMPLATES` نیاز دارد و تعریف نشده بود | `TEMPLATES` + `STATIC_URL` | `test_swagger_ui_available_*`: NOT RUN (رفتار درون drf-spectacular تأیید نشده) |
+| F-08 | Medium | HEALTHCHECK ایمیج برای `beat`/`migrate` هم اعمال می‌شد (unhealthy کاذب)؛ و درخواست health با `Host: 127.0.0.1` در prod به `ALLOWED_HOSTS` برمی‌خورد | `healthcheck: disable` برای آن دو؛ HEALTHCHECK هدر Host را از `DJANGO_ALLOWED_HOSTS` می‌گیرد | بررسی ایستای Compose؛ اجرای Docker: NOT RUN |
+| F-09 | Low | `redis` جدا از `celery` ممکن بود با محدودیت kombu ناسازگار شود | `celery[redis]` + `redis>=5.2` | PENDING VERIFICATION (نیازمند resolver واقعی) |
+| F-10 | Low | `.env.example` متغیرهای اختیاری/prod را مستند نمی‌کرد | افزوده شد | بررسی ایستای اسکریپتی |
+
+نکات تصمیم‌محور (بدون اصلاح خودسرانه): `CsrfViewMiddleware` عمداً نصب نیست و `SECURE_PROXY_SSL_HEADER` به proxy مورد اعتماد وابسته است؛ هر دو در `DEPLOYMENT.md` ثبت شد و با تصمیم احراز هویت (Phase 02) بازبینی شود. `response_body` ذخیره‌شده در DB می‌تواند داده حساس پاسخ را نگه دارد؛ هنگام افزودن endpointهای حساس بازبینی شود.
+
+## 4. فرمان‌های واقعاً اجراشده در این دور و نتیجه
 | بررسی | وضعیت | شاهد |
 |---|---|---|
 | `ruff check .` (backend) | PASS | `All checks passed!` |
-| `ruff format --check .` | PASS | `54 files already formatted` |
-| `mypy apps config tests` | PASS | `no issues found in 53 source files` (بدون Django نصب‌شده؛ `ignore_missing_imports`) |
-| `pytest -p no:django -m unit tests/unit` | PASS | `22 passed` (money، request-id، لاگ) |
-| `python -m compileall` | PASS | بدون خطای نحوی |
-| اعتبار YAML (compose، CI، pre-commit) و TOML (pyproject) | PASS | `yaml.safe_load`، `tomllib` |
-| بررسی ایستای مرز لایه‌ها (اسکریپت AST خودنوشت) | PASS (محدود) | 0 تخلف؛ **جایگزین `lint-imports` نیست** |
-| اسکن الگوی راز (grep) | PASS (محدود) | 0 مورد؛ جایگزین gitleaks نیست |
-| وجود `skip`/`xfail` در تست‌ها | PASS | 0 مورد |
+| `ruff format --check .` | PASS | `57 files already formatted` |
+| `mypy apps config tests` | PASS | `no issues found in 56 source files` (Django نصب نیست؛ `ignore_missing_imports`) |
+| `pytest -p no:django -m unit tests/unit` | PASS | `51 passed` (پول، request-id، fingerprint/backoff، invariantهای پیکربندی) |
+| تست روی کد قدیمی F-01 | PASS | invariant در کد قدیمی نقض می‌شد (`old celery.py would FAIL: True`) |
+| `python -m compileall` | PASS | بدون خطا |
+| اعتبار YAML/TOML | PASS | `yaml.safe_load`، `tomllib` |
+| سازگاری ایستای Compose (وابستگی‌ها، پورت loopback، volumeها) | PASS (محدود) | اسکریپت؛ جایگزین `docker compose config` نیست |
+| متغیرهای Compose/settings در `.env.example` | PASS (محدود) | اسکریپت |
+| مرز لایه‌ها (AST خودنوشت) | PASS (محدود) | **جایگزین `lint-imports` نیست** |
+| اسکن الگوی راز (grep)، فایل غیر Markdown ناخواسته | PASS (محدود) | 0 مورد؛ جایگزین gitleaks نیست |
+| `skip/xfail/mock` در تست‌ها | PASS | 0 مورد (تست‌های `ready` از monkeypatch برای قطع شبیه‌سازی‌شده استفاده می‌کنند و اثبات قطع واقعی نیستند) |
 
-## 4. اجرا نشده (NOT RUN)
-نصب وابستگی‌ها؛ `import-linter`؛ `pip-audit`؛ `gitleaks`؛ Docker build؛ `docker compose config/up`؛ health واقعی؛ PostgreSQL؛ `makemigrations --check`؛ `migrate` روی دیتابیس خالی و rollback؛ تست‌های integration (همروندی Idempotency، outbox/`SKIP LOCKED`، schema) و API (health، envelope، OpenAPI، pagination، money، `settings.prod`) — **نوشته شده ولی NOT RUN**؛ round-trip Celery↔Redis؛ `spectacular --validate`؛ اجرای CI روی GitHub؛ قطع واقعی Redis/DB.
-تست‌های `ready` با monkeypatch قطع را شبیه‌سازی می‌کنند و اثبات قطع واقعی نیستند.
+## 4.1 اجرا نشده (NOT RUN)
+نصب وابستگی‌ها؛ `import-linter`؛ `pip-audit`؛ `gitleaks`؛ Docker build و compose؛ health واقعی؛ PostgreSQL؛ `makemigrations --check`؛ `migrate` و rollback؛ همهٔ تست‌های integration و api (نوشته شده)؛ round-trip Celery↔Redis؛ `spectacular --validate`؛ اجرای CI؛ قطع واقعی Redis/DB. نسخهٔ دقیق کتابخانه‌ها/Actions/gitleaks/MinIO: PENDING VERIFICATION (§2).
 
 ## 5. معیارهای پذیرش دستور اصلی (`docs/prompts/PHASE-01-EXECUTION.md`)
 هیچ‌یک از معیارهایی که نیازمند اجرای واقعی‌اند (migration، compose، health، OpenAPI، تست‌های سرویس واقعی، CI) تأیید نشده‌اند → وضعیت کلی: **در حال انجام**.

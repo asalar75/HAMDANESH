@@ -7,6 +7,7 @@ from collections.abc import Callable
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
+from apps.common.fingerprint import request_fingerprint
 from apps.common.services import idempotency
 
 HEADER = "Idempotency-Key"
@@ -40,8 +41,11 @@ def idempotent(*, required: bool = True, resource_type: str = "") -> Callable:
                 user_id=user_id,
                 method=request.method,
                 path=request.path,
-                request_hash=idempotency.request_fingerprint(
-                    request.method, request.path, request.body
+                request_hash=request_fingerprint(
+                    request.method,
+                    request.path,
+                    request.body,
+                    request.META.get("QUERY_STRING", ""),
                 ),
                 handler=handler,
                 resource_type=resource_type,

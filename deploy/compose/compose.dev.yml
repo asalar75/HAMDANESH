@@ -58,6 +58,7 @@ services:
     <<: *backend
     command: ["python", "manage.py", "migrate", "--noinput"]
     restart: "no"
+    healthcheck: {disable: true}   # image HEALTHCHECK targets the web port
 
   backend:
     <<: *backend
@@ -83,6 +84,7 @@ services:
   beat:
     <<: *backend
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO"]
+    healthcheck: {disable: true}   # image HEALTHCHECK targets the web port
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
