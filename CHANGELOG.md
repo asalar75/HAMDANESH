@@ -9,6 +9,9 @@
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 PENDING VERIFICATION)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+### Fixed — Phase 01 — 2026-12-11
+- تست `test_request_that_lost_its_lease_*` (اتصال مستقل برای شبیه‌سازی take-over)؛ علت شکست CI Run 44804333366 خطای طراحی تست بود نه سرویس. جزئیات: `docs/reports/PHASE-01-REPORT.md` §0.
+
 - **Phase 01 تکمیل‌شده نیست:** Docker، PostgreSQL، Redis، migration، CI و تست‌های integration اجرا نشده‌اند.
 
 ### Added — Phase 00 (2026-11-19)

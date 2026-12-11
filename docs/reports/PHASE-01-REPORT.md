@@ -2,7 +2,37 @@
 
 شاخه: `hamdanesh-phase-01` · تاریخ: 2026-11-20 · **Phase 01 تکمیل‌شده نیست.** PR ساخته نشده است. `main` تغییر نکرده؛ Phase 02 شروع نشده.
 
-> محیط نویسندهٔ کد: بدون Docker daemon، PostgreSQL، Redis و شبکهٔ نصب بسته (Django و سایر وابستگی‌ها نصب نیستند). فقط ruff، mypy و pytest نصب‌شده اجرا شدند. طبق دستور مالک، stub/mock جایگزین اثبات اجرای واقعی نشد.
+> محیط نویسندهٔ کد در دور اول: بدون Docker daemon، PostgreSQL، Redis و شبکهٔ نصب بسته (Django و سایر وابستگی‌ها نصب نیستند). فقط ruff، mypy و pytest نصب‌شده اجرا شدند. طبق دستور مالک، stub/mock جایگزین اثبات اجرای واقعی نشد.
+
+## 0. اعتبارسنجی در محیط واقعی (2026-12-11) — علت شکست CI و نتایج
+**CI (`ci.yml`) روی GitHub:** سه اجرا روی شاخه، هر سه `failure`.
+
+| Run | Commit | شکست | علت دقیق | وضعیت |
+|---|---|---|---|---|
+| 44658903077 | `4396020` | `test_swagger_ui_available_in_test_settings` | `TemplateDoesNotExist: drf_spectacular/swagger_ui.html` (`TEMPLATES` تعریف نشده بود) | با افزودن `TEMPLATES` در commit ممیزی رفع شد |
+| 44803172877 | `a999f2c` | همان | همان (commit مستندی؛ کد بدون تغییر) | همان |
+| 44804333366 | `4f1d79c` | `tests/integration/test_idempotency.py::test_request_that_lost_its_lease_rolls_back_and_does_not_touch_the_new_owner` | `IdempotencyKey.DoesNotExist` — **خطای طراحی تست، نه سرویس** | رفع شد (پایین) |
+
+نتیجهٔ Run 44804333366 (PostgreSQL 17 + Redis 8.4 واقعی): lint ✓، مهاجرت‌ها هم‌خوان با مدل ✓، migrate روی دیتابیس خالی ✓، اعتبار OpenAPI ✓، docker build ✓، security (pip-audit/gitleaks) ✓؛ تست‌ها **109 passed، 1 failed**.
+
+**تحلیل علت:** تست «lease از دست‌رفته» رقابت را با یک `update()` **درون تراکنش handler** شبیه‌سازی می‌کرد. با `LeaseLost` تراکنش handler rollback می‌شود و آن `update` شبیه‌ساز هم برمی‌گردد؛ ردیف دوباره همان deadline اولیه را دارد و پاک‌سازی `owned.delete()` آن را درست (به‌عنوان «هنوز مال من») حذف می‌کند ⇒ `DoesNotExist`. take-over واقعی در اتصال/تراکنش دیگری commit می‌شود و rollback نمی‌شود، پس رفتار سرویس درست است و تست نادرست بود. **اصلاح:** تست `transaction=True` شد و take-over در thread جدا با اتصال مستقل commit می‌شود؛ و ادعای «ردیف مالک جدید دست‌نخورده» با `expires_at == new_deadline` صریح‌تر شد. **این کار برای سبزکردن مصنوعی نبود:** با mutation (حذف شرط `expires_at=deadline` از `owned`) تست جدید FAIL می‌شود و با کد اصلی PASS (هر دو اجرا شد).
+
+**اجرای محلی** (Python 3.13، Django 5.2.20، **PostgreSQL 16.15 و Redis 7.0.15** — نه نسخهٔ پین‌شدهٔ 17/8.4؛ اتکای اصلی بر CI):
+
+| بررسی | نتیجه |
+|---|---|
+| `pip install ".[dev]"` | PASS (django 5.2.20، celery 5.7.0، drf 3.18.3، drf-spectacular 0.30.0، psycopg 3.3.10، redis 8.2.0) |
+| `ruff check .` / `ruff format --check .` / `mypy apps config tests` | PASS / PASS / PASS (56 فایل) |
+| `lint-imports` | PASS — 3 contract kept، 0 broken |
+| `makemigrations --check --dry-run` | PASS — No changes detected (ریسک migration دست‌نویس رفع شد) |
+| `migrate` ← `migrate common zero` ← `migrate` | PASS؛ extensionهای `btree_gist pg_trgm pgcrypto` ساخته شدند؛ ایندکس `uq_common_idem_scope_key … NULLS NOT DISTINCT` تأیید شد |
+| `spectacular --validate --fail-on-warn` | PASS (rc=0) |
+| `pytest -p no:django -m unit tests/unit` | PASS — 51 passed |
+| `pytest` (unit + integration + api، شامل همروندی و round-trip Celery↔Redis) | PASS — **110 passed** پس از اصلاح تست |
+| قطع واقعی Redis / PostgreSQL (`runserver` + `curl`) | PASS — `ready` ⇒ 503 با پوشش خطا و بدون افشای اتصال؛ `live` ⇒ 200؛ پس از بازگشت ⇒ 200 |
+| `pip-audit --skip-editable` | **محدود:** روی محیط کل sandbox اجرا شد؛ 80 آسیب‌پذیری فقط در بسته‌های غیرمرتبط (pillow، pypdf، oauthlib، httplib2، setuptools، pip، …) و **هیچ‌کدام از وابستگی‌های پروژه**. این اجرا مبنای گیت نیست؛ گیت رسمی = job `security` در CI (PASS) |
+
+**هنوز NOT RUN:** `docker compose up` و healthcheck سرویس‌ها (daemon Docker در دسترس نیست؛ فقط `docker build` در CI PASS شد)؛ `gitleaks` محلی (در CI PASS)؛ قطع/توقف worker هنگام پردازش outbox؛ بازبینی نسخه‌های V-04 با منبع رسمی؛ تولید و commit lockfile؛ اجرای مجدد CI روی commit اصلاح‌شده (پس از push باید ببینید سبز می‌شود؛ تا آن زمان ادعای سبز نمی‌کنم).
 
 ## 1. فایل‌های ایجادشده/تغییرکرده
 - `backend/`: `pyproject.toml`, `manage.py`, `config/{__init__,asgi,wsgi,celery,urls}.py`, `config/settings/{base,dev,test,prod}.py`, `apps/common/{apps,exceptions,middleware,money,request_context,tasks}.py`, `apps/common/models/{base,fields,idempotency,outbox}.py`, `apps/common/services/{idempotency,outbox}.py`, `apps/common/api/{errors,health,idempotent,pagination,permissions,serializers,urls,views}.py`, `apps/common/contracts/__init__.py`, `apps/common/migrations/{0001_extensions,0002_idempotency_outbox}.py`, `.dockerignore`، و `tests/` (unit: 2 فایل؛ integration: 4 فایل؛ api: 5 فایل + `urls.py`).

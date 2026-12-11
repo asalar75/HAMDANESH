@@ -1,6 +1,6 @@
 # PHASE-01 — فهرست اعتبارسنجی در محیط واقعی
 
-> همهٔ موارد زیر در محیط نویسندهٔ کد **NOT RUN** هستند (بدون Docker daemon، PostgreSQL، Redis و شبکهٔ نصب بسته). تا اجرای موفق همه، Phase 01 «تکمیل‌شده» نیست. هر خروجی را با وضعیت PASS/FAIL در `docs/reports/PHASE-01-REPORT.md` ثبت کنید.
+> **وضعیت 2026-12-11:** بندهای 1 (به‌جز lockfile/V-04)، 2، 4، 5 و بخش Redis/DB از بند 6 محلی (PG 16/Redis 7) و در CI (PG 17/Redis 8.4) اجرا شده‌اند؛ نتیجه در `docs/reports/PHASE-01-REPORT.md` §0. هنوز باقی: بند 3 (`docker compose up`/healthcheck)، توقف worker، V-04، lockfile، اجرای مجدد CI. (متن اولیهٔ زیر:) همهٔ موارد زیر در محیط نویسندهٔ کد **NOT RUN** بودند (بدون Docker daemon، PostgreSQL، Redis و شبکهٔ نصب بسته). تا اجرای موفق همه، Phase 01 «تکمیل‌شده» نیست. هر خروجی را با وضعیت PASS/FAIL در `docs/reports/PHASE-01-REPORT.md` ثبت کنید.
 
 ## 0. پیش‌نیاز
 Docker (با Compose v2)، Python 3.13، دسترسی به PyPI و GitHub. `cp .env.example .env`.

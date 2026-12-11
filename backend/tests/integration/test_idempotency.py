@@ -158,20 +158,33 @@ def test_completed_key_past_retention_is_reusable_even_with_a_new_body():
     assert IdempotencyKey.objects.filter(key=key).count() == 1
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_request_that_lost_its_lease_rolls_back_and_does_not_touch_the_new_owner():
+    import threading
+
+    from django.db import connection
+
     from apps.common.models import OutboxEvent
 
     key = str(uuid.uuid4())
+    new_deadline = timezone.now() + timedelta(seconds=999)
+
+    def take_over_from_another_connection():
+        # A different thread has its own DB connection and commits independently, exactly like
+        # a second request taking the expired lease over. (An update issued inside the handler's
+        # own transaction would be rolled back together with it and prove nothing.)
+        try:
+            IdempotencyKey.objects.filter(key=key).update(expires_at=new_deadline)
+        finally:
+            connection.close()
 
     def slow_handler():
         OutboxEvent.objects.create(
             aggregate_type="t", aggregate_id=uuid.uuid4(), event_type="e", payload={}
         )  # a business effect inside the handler's transaction
-        # Meanwhile another request took the lease over (new deadline).
-        IdempotencyKey.objects.filter(key=key).update(
-            expires_at=timezone.now() + timedelta(seconds=999)
-        )
+        worker = threading.Thread(target=take_over_from_another_connection)
+        worker.start()
+        worker.join()
         return 201, {"data": "late"}
 
     with pytest.raises(ApiError) as info:
@@ -179,4 +192,5 @@ def test_request_that_lost_its_lease_rolls_back_and_does_not_touch_the_new_owner
     assert info.value.status_code == 409
     assert OutboxEvent.objects.count() == 0  # business effect rolled back
     row = IdempotencyKey.objects.get(key=key)  # the new owner's row is still there, untouched
+    assert row.expires_at == new_deadline
     assert row.status == "in_progress"
