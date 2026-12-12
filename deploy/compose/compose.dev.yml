@@ -83,7 +83,7 @@ services:
 
   beat:
     <<: *backend
-    command: ["celery", "-A", "config", "beat", "--loglevel=INFO"]
+    command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]   # /app is not writable by the non-root user
     healthcheck: {disable: true}   # image HEALTHCHECK targets the web port
     depends_on:
       migrate: {condition: service_completed_successfully}
