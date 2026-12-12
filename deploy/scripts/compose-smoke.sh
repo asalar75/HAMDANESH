@@ -16,13 +16,19 @@ trap on_exit EXIT
 
 docker version --format 'docker {{.Server.Version}}'; docker compose version
 dc config --quiet && echo "compose config: OK"
-dc up --build -d --wait --wait-timeout 300
+
+# MinIO is intentionally NOT started here: the pinned image tag is not pullable from the registry
+# (upstream stopped publishing images). Open owner decision: docs/DECISIONS.md V-04 / P-15.
+SERVICES="db redis migrate backend worker beat"
+echo "minio: NOT VERIFIED (image not pullable; owner decision pending)"
+# shellcheck disable=SC2086
+dc up --build -d --wait --wait-timeout 300 $SERVICES
 dc ps -a
 
 mig=$(dc ps -a -q migrate)
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$mig")" = "0" ] && echo "migrate: exit 0"
 
-for s in db redis minio backend worker beat; do
+for s in db redis backend worker beat; do
   cid=$(dc ps -q "$s")
   state=$(docker inspect -f '{{.State.Status}}' "$cid")
   health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")
