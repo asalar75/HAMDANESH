@@ -5,19 +5,21 @@
 ## 0. پیش‌نیاز
 Docker (با Compose v2)، Python 3.13، دسترسی به PyPI و GitHub. `cp .env.example .env`.
 
-## 1. وابستگی‌ها و نسخه‌ها (حل V-04)
+## 1. وابستگی‌ها و نسخه‌ها (V-04: حل‌شده با lockfile)
+lockfileهای hash‌دار (`backend/requirements/{prod,dev}.lock`، تولید با uv 0.11.32) از قبل commit شده‌اند؛ CI و Docker از همین‌ها نصب می‌کنند. دستورهای فعلی (قدیمی: `pip install ".[dev]"` و `pip freeze` منسوخ‌اند و نباید استفاده شوند):
 ```bash
 cd backend && python -m venv .venv && . .venv/bin/activate
-pip install ".[dev]" && pip freeze > /tmp/freeze.txt     # سپس lockfile تولید و commit شود
-pip-audit --skip-editable
+pip install --require-hashes -r requirements/dev.lock && pip check
+pip-audit --require-hashes --disable-pip -r requirements/dev.lock
+bash requirements/compile.sh [--clean]      # فقط هنگام تغییر وابستگی‌ها؛ uv طبق requirements/uv.txt
 ```
-نسخه‌های دقیق کتابخانه‌ها، تگ‌های Actions/gitleaks (MinIO حذف شد: P-19) را با منبع رسمی تأیید و در `docs/DECISIONS.md` (V-04) ثبت کنید.
+نسخه‌ها و منابع تأیید: `docs/DECISIONS.md` (V-04، P-20..P-22)؛ MinIO حذف شد (P-19).
 
 ## 2. کیفیت ایستا
 ```bash
 ruff check . && ruff format --check . && mypy apps config tests && lint-imports
 ```
-(پیش‌تر: ruff و mypy بدون Django نصب‌شده اجرا و PASS شد؛ `lint-imports` اجرا نشد.)
+(وضعیت فعلی: هر چهار ابزار در job `lint` CI و محلی اجرا و PASS شده‌اند — Run 48946174733. [تاریخی: در محیط نویسندهٔ اولیه `lint-imports` اجرا نشده بود.])
 
 ## 3. Docker و Compose
 ```bash

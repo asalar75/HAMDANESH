@@ -2,12 +2,14 @@
 
 شاخه: `hamdanesh-phase-01` · تاریخ: 2026-12-12 · PR ساخته نشده؛ `main` تغییر نکرده؛ Phase 02 شروع نشده.
 **SHA کد (CI روی آن اجرا شده):** `92d15520d846bd5e13ae4aa14df9b35516e2861a` — CI Run [48946174733](https://github.com/asalar75/HAMDANESH/actions/runs/48946174733): `lint`، `test`، `docker`، `security`، `compose-smoke` هر پنج `success`. **معیارهای §0 بر پایهٔ همین اجرا هستند.**
-**کامیت‌های بعدی (بدون تغییر کد/CI/Compose؛ فقط مستندات یا فایل دستور مالک):**
+**کامیت‌های بعدی (بدون تغییر کد/CI/Compose؛ فقط مستندات یا فایل دستور مالک). جدول زیر «CI فقط‌مستندات» است: نشان می‌دهد pipeline روی این کامیت‌ها هم سبز ماند، ولی مبنای معیارهای پذیرش اپلیکیشن نیست — آن مبنا فقط Run 48946174733 روی `92d1552` است:**
 | Commit | محتوا | CI (هر پنج job) |
 |---|---|---|
 | `b9b3ec3` | مستندات اجرای P-18..P-22 | Run 48990365246 — `success` (روی خود این commit اجرا شد) |
 | `a62c47b` | فایل دستور مالک `docs/prompts/PHASE-01-FINAL-DOCUMENTATION-CONSISTENCY-AUDIT.md` | Run 48991318879 — `success` (روی خود این commit اجرا شد) |
-| commit ممیزی مستندات (بعد از `a62c47b`) | اصلاح عبارت‌های کهنهٔ وضعیت | نتیجهٔ CI آن پس از اتمام در گزارش نهایی چت اعلام می‌شود؛ اینجا ادعا نشده است |
+| `1a99959` | ممیزی نهایی سازگاری مستندات (اصلاح عبارت‌های کهنهٔ وضعیت) | Run 48991561795 — `success`؛ lint/test/docker/security/compose-smoke همه `success` (روی خود این commit اجرا شد) |
+| `b472533` | فایل دستور مالک `docs/prompts/PHASE-01-RESIDUAL-DOCUMENTATION-CLEANUP.md` | Run 48991909804 — `success`؛ هر پنج job `success` (روی خود این commit اجرا شد) |
+| commit پاک‌سازی باقی‌ماندهٔ مستندات (بعد از `b472533`) | اصلاح تناقض‌های باقی‌مانده در README/NEXT/Checklist/DECISIONS/DATABASE و این جدول | نتیجهٔ CI آن پس از اتمام در گزارش نهایی چت اعلام می‌شود؛ اینجا ادعا نشده است |
 
 محدودیت‌های شفاف: شواهد Docker/PostgreSQL 17.12/Redis 8.2.13 از CI است (sandbox محلی به Docker Hub دسترسی ندارد)؛ اجراهای محلی روی PostgreSQL 16.15 و Redis 7.0.15 بوده‌اند.
 

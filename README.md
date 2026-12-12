@@ -4,7 +4,7 @@
 
 حوزه‌ها: پزشکی، روان‌شناسی، حقوق، تحصیل، مهندسی، کشاورزی، فناوری، صنعت، تصفیه آب، کسب‌وکار، مالی، هنر، ورزش، خودرو، مهاجرت و سایر تخصص‌ها.
 
-> **وضعیت فعلی:** Phase 00 (بررسی مخزن و مستندات پایه، اصلاح‌شده طبق D-18 تا D-23) — فقط مستندات؛ هیچ کد اجرایی وجود ندارد.
+> **وضعیت فعلی (2026-12-12):** Phase 00 (مستندات پایه، D-18 تا D-23) ادغام شده است. **Phase 01** (زیرساخت Backend: Django/DRF، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` **پیاده و اعتبارسنجی شده و منتظر بازبینی مالک است** (هنوز ادغام نشده؛ اعلام COMPLETE و PR فقط با دستور صریح او). بنابراین کد اجرایی Backend، migrationها و Compose توسعه روی آن شاخه وجود دارند؛ هیچ ماژول دامنه (Phase 02 به بعد) ساخته نشده است. (توضیح قبلی «فقط مستندات؛ بدون کد» مربوط به Phase 00 بود و تاریخی است.)
 > برای ادامهٔ کار، ابتدا [`NEXT.md`](NEXT.md) را بخوانید.
 
 ## تصمیم‌های قطعی
@@ -49,7 +49,7 @@
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | فازها و Milestoneها |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | تصمیم‌های قطعی، پیشنهادی و سؤالات حل‌نشده |
 | [`docs/TESTING.md`](docs/TESTING.md) | راهبرد تست |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | معماری استقرار (مستندسازی؛ بدون سرور فعال) |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | معماری استقرار + راهنمای Compose/CI توسعهٔ Phase 01 (بدون سرور تولیدی) |
 
 دستورهای مالک و بازبینی‌ها در `docs/prompts/` نگهداری می‌شوند؛ این‌ها **سند محصولی نیستند** و فقط سابقهٔ دستورها هستند.
 
@@ -68,12 +68,12 @@
 
 > **وضعیت Phase 01 (2026-12-12): اجرا و اعتبارسنجی شد؛ منتظر بازبینی مالک.** کد پایه (Django، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` است؛ CI (پنج job: lint، test، docker، security، compose-smoke) روی کد `92d1552` سبز شد (Run 48946174733) و همهٔ معیارهای اجباری PASS گزارش شده‌اند. اعلام COMPLETE و ساخت PR فقط با دستور صریح مالک. جزئیات: [`docs/reports/PHASE-01-REPORT.md`](docs/reports/PHASE-01-REPORT.md) و [`docs/qa/PHASE-01-ENV-CHECKLIST.md`](docs/qa/PHASE-01-ENV-CHECKLIST.md).
 
-### راه‌اندازی محلی (پس از اعتبارسنجی؛ نیازمند Docker)
+### راه‌اندازی محلی (اعتبارسنجی‌شده در CI؛ نیازمند Docker)
 ```bash
 cp .env.example .env                       # مقادیر ساختگی؛ .env هرگز commit نمی‌شود
 docker compose --env-file .env -f deploy/compose/compose.dev.yml up --build
 curl http://localhost:8000/api/v1/health/ready
 ```
-بدون Docker: PostgreSQL و Redis محلی + `cd backend && pip install ".[dev]" && python manage.py migrate && pytest` (با `DATABASE_URL`/`REDIS_URL` در `.env.example`).
+بدون Docker: PostgreSQL و Redis محلی + `cd backend && pip install --require-hashes -r requirements/dev.lock && python manage.py migrate && pytest` (با `DATABASE_URL`/`REDIS_URL` در `.env.example`).
 
 نسخه‌های ابزار و وضعیت تأیید آن‌ها: `docs/DECISIONS.md` §1.2 (V-01..V-04).
