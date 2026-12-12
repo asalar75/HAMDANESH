@@ -52,7 +52,7 @@ docker compose ... start redis ; docker compose ... stop db ; curl -i .../ready
 همچنین: توقف worker هنگام پردازش outbox و بازیابی پس از انقضای اجاره.
 
 ## 7. CI و گیت امنیتی
-اجرای `ci.yml` روی GitHub (چهار job)؛ `gitleaks` با `--redact` و `pip-audit`. تأیید اینکه هیچ راز در لاگ چاپ نمی‌شود.
+اجرای `ci.yml` روی GitHub (پنج job: lint، test، docker، security، compose-smoke)؛ `gitleaks` با `--redact` و `pip-audit`. تأیید اینکه هیچ راز در لاگ چاپ نمی‌شود.
 
 ## 8. ریسک‌های اولیه — وضعیت پس از اجرای واقعی
 - migration `0002` دست‌نویس: **رفع** (`makemigrations --check` = No changes detected، CI PG 17.12).

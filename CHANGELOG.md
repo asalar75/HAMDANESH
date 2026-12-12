@@ -22,7 +22,7 @@
 ### Fixed — Phase 01 — 2026-12-11
 - تست `test_request_that_lost_its_lease_*` (اتصال مستقل برای شبیه‌سازی take-over)؛ علت شکست CI Run 44804333366 خطای طراحی تست بود نه سرویس. جزئیات: `docs/reports/PHASE-01-REPORT.md` §0.
 
-- **Phase 01 تکمیل‌شده نیست:** Docker، PostgreSQL، Redis، migration، CI و تست‌های integration اجرا نشده‌اند.
+- **[وضعیت تاریخی 2026-11-20؛ وضعیت فعلی در بخش‌های «Changed/Added/Fixed» 2026-12-12 بالا و در گزارش]** Phase 01 تکمیل‌شده نبود: Docker، PostgreSQL، Redis، migration، CI و تست‌های integration اجرا نشده‌اند.
 
 ### Added — Phase 00 (2026-11-19)
 - مستندات پایه: `README.md`, `CLAUDE.md`, `CHANGELOG.md`, `NEXT.md`

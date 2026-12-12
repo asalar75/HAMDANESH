@@ -1,8 +1,14 @@
 # گزارش Phase 01 — وضعیت کلی: همهٔ معیارهای اجباری PASS؛ **اعلام COMPLETE و PR با مالک است**
 
 شاخه: `hamdanesh-phase-01` · تاریخ: 2026-12-12 · PR ساخته نشده؛ `main` تغییر نکرده؛ Phase 02 شروع نشده.
-**SHA کد (CI روی آن اجرا شده):** `92d15520d846bd5e13ae4aa14df9b35516e2861a` — CI Run [48946174733](https://github.com/asalar75/HAMDANESH/actions/runs/48946174733): `lint`، `test`، `docker`، `security`، `compose-smoke` هر پنج `success`.
-**SHA مستندات:** کامیت بعدی (`git log`) — فقط مستندات؛ هیچ فایل کد/CI/Compose تغییر نکرد. CI آن کامیت جداگانه بررسی و در گزارش نهایی چت اعلام می‌شود.
+**SHA کد (CI روی آن اجرا شده):** `92d15520d846bd5e13ae4aa14df9b35516e2861a` — CI Run [48946174733](https://github.com/asalar75/HAMDANESH/actions/runs/48946174733): `lint`، `test`، `docker`، `security`، `compose-smoke` هر پنج `success`. **معیارهای §0 بر پایهٔ همین اجرا هستند.**
+**کامیت‌های بعدی (بدون تغییر کد/CI/Compose؛ فقط مستندات یا فایل دستور مالک):**
+| Commit | محتوا | CI (هر پنج job) |
+|---|---|---|
+| `b9b3ec3` | مستندات اجرای P-18..P-22 | Run 48990365246 — `success` (روی خود این commit اجرا شد) |
+| `a62c47b` | فایل دستور مالک `docs/prompts/PHASE-01-FINAL-DOCUMENTATION-CONSISTENCY-AUDIT.md` | Run 48991318879 — `success` (روی خود این commit اجرا شد) |
+| commit ممیزی مستندات (بعد از `a62c47b`) | اصلاح عبارت‌های کهنهٔ وضعیت | نتیجهٔ CI آن پس از اتمام در گزارش نهایی چت اعلام می‌شود؛ اینجا ادعا نشده است |
+
 محدودیت‌های شفاف: شواهد Docker/PostgreSQL 17.12/Redis 8.2.13 از CI است (sandbox محلی به Docker Hub دسترسی ندارد)؛ اجراهای محلی روی PostgreSQL 16.15 و Redis 7.0.15 بوده‌اند.
 
 ## 0. معیارها (PASS / FAIL / BLOCKED / NOT RUN)
@@ -32,6 +38,12 @@
 | P-20 | اجراشده، PASS | `redis:8.2.13-alpine` در Compose و CI (آخرین تگ 8.2.x در لحظهٔ اجرا؛ `redis-server v=8.2.13`)؛ Celery 5.7.0/kombu 5.7.0/redis-py 8.2.0 سازگار (تست round-trip و Outbox PASS) |
 | P-21 | اجراشده، PASS (با یک قید) | checkout v7.0.1 `3d3c42e5…`، setup-python v7.1.0 `6d4fd22b…` (commit امضاشده؛ setup-python release immutable+attestation)؛ `persist-credentials: false`؛ مجوز `contents: read`؛ هشدار Node 20 حذف شد. **قید:** commit gitleaks امضا ندارد؛ یکپارچگی با sha256 همان release (برابر checksums رسمی) |
 | P-22 | اجراشده، PASS | uv 0.11.32 در `requirements/uv.txt`؛ `compile.sh [--clean]`؛ بازتولید از صفر بدون هیچ diff؛ نصب با pip؛ uv در ایمیج/CI runtime نیست |
+
+## 0.2 جداسازی شواهد و آمادگی برای بازبینی
+**الف) تأییدشده در CI (Run 48946174733 روی `92d1552`):** معیارهای 1 تا 12 و 9b در جدول §0 — lint/mypy/import-linter، نصب از lock، migrate/rollback روی PostgreSQL 17.12، 120 تست با Redis 8.2.13، OpenAPI، build ایمیج‌ها، Compose up و health، قطع/بازیابی Redis و DB، pip-audit و gitleaks. کامیت‌های مستندات بعدی هم CI سبز داشتند (جدول بالا) ولی معیارها با اجرای `92d1552` ثبت شده‌اند.
+**ب) بررسی‌های محلی/دستی:** انجام‌شده روی PostgreSQL 16.15 و Redis 7.0.15 (ruff، mypy، 120 تست، mutationها، بازتولید lock از صفر، `pip-audit` روی lock، قطع/بازیابی با `runserver`) — مکمل‌اند نه جایگزین CI. **اجرا نشد:** `docker compose up` محلی (BLOCKED: HTTP 403 از `registry-1.docker.io`)، gitleaks محلی (NOT RUN؛ فقط CI)، تست‌های محلی روی نسخه‌های دقیق PostgreSQL 17/Redis 8.2.13 (فقط CI).
+**ج) ریسک‌های باقی‌مانده و تصمیم‌های مالک:** commit gitleaks v8.30.1 امضا ندارد (یکپارچگی فقط با sha256 همان release، F-17)؛ تگ ایمیج‌های `python:3.13-slim-bookworm` و `postgres:17-bookworm` شناورند و digest پین نشده (V-01: pin برای انتشار)؛ ارتقای دوره‌ای Redis 8.2.x و Actions نیازمند تکرار تأیید امضا/checksum است؛ P-17 و OQها دست‌نخورده‌اند و تصمیمی دربارهٔ آن‌ها گرفته نشده.
+**د) آمادگی:** آمادهٔ بازبینی مالک است. اعلام COMPLETE، ساخت PR و ادغام فقط با دستور صریح و جدید مالک؛ Phase 02 شروع نشده است.
 
 ## 1. تاریخچهٔ CI
 | Run | Commit | نتیجه | توضیح |

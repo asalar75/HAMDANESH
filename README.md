@@ -66,7 +66,7 @@
 
 ## شروع
 
-> **وضعیت Phase 01: در حال انجام / اعتبارسنجی محیط واقعی باقی‌مانده.** کد پایه (Django، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` نوشته شده ولی Docker، PostgreSQL، Redis، migration و CI هنوز اجرا نشده‌اند؛ فهرست دقیق: [`docs/qa/PHASE-01-ENV-CHECKLIST.md`](docs/qa/PHASE-01-ENV-CHECKLIST.md).
+> **وضعیت Phase 01 (2026-12-12): اجرا و اعتبارسنجی شد؛ منتظر بازبینی مالک.** کد پایه (Django، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` است؛ CI (پنج job: lint، test، docker، security، compose-smoke) روی کد `92d1552` سبز شد (Run 48946174733) و همهٔ معیارهای اجباری PASS گزارش شده‌اند. اعلام COMPLETE و ساخت PR فقط با دستور صریح مالک. جزئیات: [`docs/reports/PHASE-01-REPORT.md`](docs/reports/PHASE-01-REPORT.md) و [`docs/qa/PHASE-01-ENV-CHECKLIST.md`](docs/qa/PHASE-01-ENV-CHECKLIST.md).
 
 ### راه‌اندازی محلی (پس از اعتبارسنجی؛ نیازمند Docker)
 ```bash
