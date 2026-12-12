@@ -90,6 +90,8 @@ UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE بر
 | published_at | timestamptz NULL | |
 | attempts | integer NN default 0 | |
 | status | varchar(16) NN default 'pending' | `pending`/`processing`/`published`/`failed` (CHECK) — افزودهٔ Phase 01 |
+
+**سقف تلاش (P-18، مصوب):** `OUTBOX_MAX_ATTEMPTS` شامل crash worker هم هست؛ رخدادی که پس از آخرین تلاش مجاز lease‌اش منقضی شود در claim بعدی اتمیک `failed` می‌شود (خطای قبلی حفظ + `lease_expired_max_attempts`)، تحویل نمی‌شود و برای بررسی دستی باقی می‌ماند؛ حذف بی‌صدا نداریم.
 | available_at | timestamptz NN | زمان ازسرگیری بعدی (backoff) — افزودهٔ Phase 01 |
 | locked_until | timestamptz NULL | اجارهٔ claim؛ بازیابی ردیف‌های رهاشده — افزودهٔ Phase 01 |
 | last_error | varchar(200) NN default '' | فقط نوع خطا، بدون payload/راز — افزودهٔ Phase 01 |

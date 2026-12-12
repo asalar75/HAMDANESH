@@ -9,6 +9,11 @@
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+### Changed — Phase 01 (اجرای مصوبات P-18..P-22، 2026-12-12)
+- Outbox: سقف `OUTBOX_MAX_ATTEMPTS` شامل crash worker (رخداد سمی ⇒ `failed` اتمیک، بدون حذف)؛ 5 تست واقعی جدید.
+- Compose/CI: حذف MinIO (P-19)؛ Redis `8.2.13-alpine` (P-20)؛ `actions/checkout` v7.0.1 و `setup-python` v7.1.0 با SHA کامل، gitleaks 8.30.1 با sha256 (P-21)؛ uv 0.11.32 pinشده + `requirements/compile.sh` (P-22).
+- حذف تنظیم بلااستفادهٔ `S3_ENDPOINT` و متغیرهای MinIO از `.env.example`.
+
 ### Added/Fixed — Phase 01 (تکمیل اعتبارسنجی محیط، 2026-12-12)
 - تست‌های بازیابی Outbox با worker واقعی (SIGKILL، lease، reclaim، worker قدیمی)؛ lockfileهای hash‌دار `backend/requirements/{prod,dev}.lock`؛ CI و Dockerfile از lock نصب می‌کنند؛ job `compose-smoke` و `deploy/scripts/compose-smoke.sh`؛ مرحلهٔ rollback مهاجرت در CI.
 - رفع: `celery beat` در Compose به‌خاطر `PermissionError` روی `/app` بالا نمی‌آمد (schedule به `/tmp`)؛ خطاهای mypy 2.4 در تست جدید.

@@ -51,11 +51,11 @@ deploy/
 ```
 
 ### 4.1 اجرای محلی (Phase 01)
-`deploy/docker/Dockerfile.backend` (چندمرحله‌ای، کاربر غیرroot، HEALTHCHECK) و `deploy/compose/compose.dev.yml` (db، redis، minio، migrate، backend، worker، beat؛ پورت‌ها فقط روی `127.0.0.1`). تنظیمات: `config.settings.{dev,test,prod}`؛ `manage.py` پیش‌فرض dev، ولی `asgi/wsgi` و ایمیج پیش‌فرض **prod**‌اند. prod بدون `DJANGO_SECRET_KEY` و `DJANGO_ALLOWED_HOSTS` بالا نمی‌آید. CORS فعلاً فعال نیست (هیچ کلاینت cross-origin وجود ندارد)؛ فعال‌سازی صریح در مرحلهٔ ادمین‌وب. نکات امنیتی: `DJANGO_ALLOWED_HOSTS` در prod باید شامل میزبانی باشد که HEALTHCHECK ایمیج با هدر `Host` می‌فرستد (اولین مقدار فهرست)؛ `SECURE_PROXY_SSL_HEADER` فقط پشت reverse proxy مورد اعتماد معتبر است (سرویس نباید مستقیم در اینترنت باشد)؛ `CsrfViewMiddleware` عمداً نصب نیست چون نه session داریم نه cookie-auth — با تصمیم احراز هویت در Phase 02 بازبینی شود. **هیچ‌یک از این‌ها هنوز اجرا نشده است** (`docs/qa/PHASE-01-ENV-CHECKLIST.md`).
+`deploy/docker/Dockerfile.backend` (چندمرحله‌ای، کاربر غیرroot، HEALTHCHECK) و `deploy/compose/compose.dev.yml` (db، redis، migrate، backend، worker، beat؛ پورت‌ها فقط روی `127.0.0.1`). تنظیمات: `config.settings.{dev,test,prod}`؛ `manage.py` پیش‌فرض dev، ولی `asgi/wsgi` و ایمیج پیش‌فرض **prod**‌اند. prod بدون `DJANGO_SECRET_KEY` و `DJANGO_ALLOWED_HOSTS` بالا نمی‌آید. CORS فعلاً فعال نیست (هیچ کلاینت cross-origin وجود ندارد)؛ فعال‌سازی صریح در مرحلهٔ ادمین‌وب. نکات امنیتی: `DJANGO_ALLOWED_HOSTS` در prod باید شامل میزبانی باشد که HEALTHCHECK ایمیج با هدر `Host` می‌فرستد (اولین مقدار فهرست)؛ `SECURE_PROXY_SSL_HEADER` فقط پشت reverse proxy مورد اعتماد معتبر است (سرویس نباید مستقیم در اینترنت باشد)؛ `CsrfViewMiddleware` عمداً نصب نیست چون نه session داریم نه cookie-auth — با تصمیم احراز هویت در Phase 02 بازبینی شود. **هیچ‌یک از این‌ها هنوز اجرا نشده است** (`docs/qa/PHASE-01-ENV-CHECKLIST.md`).
 
 ## 5. پیکربندی و رازها
 
-- متغیرها (نمونهٔ نام‌ها): `DJANGO_SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_PRIVATE`, `S3_BUCKET_PUBLIC`, `JWT_SIGNING_KEY`, `FIELD_ENCRYPTION_KEY`, `OTP_PROVIDER_*` (OQ-SMS), `PSP_*`, `SENTRY_DSN` (اختیاری).
+- متغیرها (نمونهٔ نام‌ها): `DJANGO_SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT` (فاز storage آینده؛ در Phase 01 استفاده/provision نمی‌شود), `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_PRIVATE`, `S3_BUCKET_PUBLIC`, `JWT_SIGNING_KEY`, `FIELD_ENCRYPTION_KEY`, `OTP_PROVIDER_*` (OQ-SMS), `PSP_*`, `SENTRY_DSN` (اختیاری).
 - محیط prod: Secret Manager/ابزار مشابه؛ دسترسی حداقلی؛ چرخش دوره‌ای؛ کلید رمزنگاری فیلد جدا از کلید JWT و خارج از دیتابیس.
 - CI: Secrets مخزن GitHub فقط برای مراحل لازم؛ بدون چاپ در لاگ.
 - `DEBUG=False` در staging/prod؛ `ALLOWED_HOSTS` و CORS صریح.
@@ -122,5 +122,8 @@ deploy/
 ایجاد سرور/دیتابیس/باکت، ثبت دامنه، اتصال سرویس پولی/خارجی، قرار دادن راز یا فایل `.env` واقعی.
 
 ## Phase 01 — Smoke test واقعی Compose (2026-12-12)
-`bash deploy/scripts/compose-smoke.sh` (نیازمند Docker Engine + Compose v2 و دسترسی به registry): build، `up --wait`، migrate exit 0، health سرویس‌ها، endpointهای live/ready/schema، قطع و بازیابی واقعی Redis و DB، بررسی لاگ (traceback/راز)، `down` بدون حذف volume. در CI به‌صورت job `compose-smoke` اجرا می‌شود. MinIO عمداً شروع نمی‌شود (تگ پین‌شده pull نمی‌شود؛ P-19). Celery beat فایل schedule را در `/tmp` می‌نویسد چون `/app` برای کاربر غیر root قابل‌نوشتن نیست (باگی که اجرای واقعی نشان داد). ایمیج از `requirements/prod.lock` (با hash) ساخته می‌شود.
+`bash deploy/scripts/compose-smoke.sh` (نیازمند Docker Engine + Compose v2 و دسترسی به registry): build، `up --wait`، migrate exit 0، health سرویس‌ها، endpointهای live/ready/schema، قطع و بازیابی واقعی Redis و DB، بررسی لاگ (traceback/راز)، `down` بدون حذف volume. در CI به‌صورت job `compose-smoke` اجرا می‌شود. MinIO از Compose حذف شده است (P-19)؛ در Phase 01 هیچ سرویس object storage محلی provision نمی‌شود و قرارداد S3-compatible به فاز storage آینده موکول است. Redis: `redis:8.2.13-alpine` (P-20). Celery beat فایل schedule را در `/tmp` می‌نویسد چون `/app` برای کاربر غیر root قابل‌نوشتن نیست (باگی که اجرای واقعی نشان داد). ایمیج از `requirements/prod.lock` (با hash) ساخته می‌شود.
+
+### بازتولید lockfile و Pin ابزارها (P-21، P-22)
+`cd backend && bash requirements/compile.sh [--clean]` — uv دقیقاً طبق `requirements/uv.txt` (فقط ابزار توسعه). نصب: `pip install --require-hashes -r requirements/dev.lock`. در CI، Actionها به SHA کامل pin شده‌اند (تگ در comment) و gitleaks با نسخه + sha256؛ ارتقا فقط با تأیید مالک و بررسی مجدد امضا/checksum.
 

@@ -5,7 +5,7 @@
 
 ## 1. وضعیت فعلی
 
-- **مرحلهٔ جاری (به‌روزرسانی 2026-11-20): Phase 01 — در حال انجام / اعتبارسنجی محیط واقعی باقی‌مانده.** کد روی `hamdanesh-phase-01` نوشته شده؛ برای ادامه `docs/qa/PHASE-01-ENV-CHECKLIST.md` و `docs/reports/PHASE-01-REPORT.md` را بخوانید. Phase 02 شروع نشود. **به‌روزرسانی 2026-12-12:** CI کامل سبز است؛ معیارهای FAIL باقی‌مانده: ایمیج MinIO (P-19) و Redis 8.4 EOL (P-20) — نیازمند تصمیم مالک؛ جزئیات در `docs/reports/PHASE-01-REPORT.md`. (متن قدیمی زیر دربارهٔ Phase 00 تاریخی است.)
+- **مرحلهٔ جاری (به‌روزرسانی 2026-11-20): Phase 01 — در حال انجام / اعتبارسنجی محیط واقعی باقی‌مانده.** کد روی `hamdanesh-phase-01` نوشته شده؛ برای ادامه `docs/qa/PHASE-01-ENV-CHECKLIST.md` و `docs/reports/PHASE-01-REPORT.md` را بخوانید. Phase 02 شروع نشود. **به‌روزرسانی 2026-12-12:** مصوبات P-18..P-22 اجرا شد؛ CI کامل سبز (Run 48946174733 روی `92d1552`)؛ همهٔ معیارهای اجباری PASS؛ منتظر بازبینی مالک (اعلام COMPLETE و PR فقط با دستور او)؛ جزئیات در `docs/reports/PHASE-01-REPORT.md`. (متن قدیمی زیر دربارهٔ Phase 00 تاریخی است.)
 - **مرحلهٔ جاری قبلی:** Phase 00 — بررسی مخزن و مستندات پایه؛ اصلاح نهایی انجام شده و **منتظر تأیید مالک** (Pull Request #1، شاخهٔ `hamdanesh-phase-00`).
 - **تصمیم‌های قطعی:** D-18 (محدودهٔ MVP)، D-19 (تومان، پسوند `_toman`)، D-20 (بازار پروژه‌ها در MVP نیست)، D-21 (اعلان MVP فقط Inbox درون‌برنامه‌ای)، D-22 (شناسه‌ها UUIDv4)، D-23 (حذف موقت ستون `currency` از ۱۱ جدول MVP؛ ۷ جدول آینده و OQ-09 خارج از این تصمیم‌اند؛ `IRT` تأییدنشده) — در `docs/DECISIONS.md`.
 - **تصمیم‌های فنی تأییدشده (2026-11-19):** P-02، P-03، P-04، P-05، P-12، P-13 (بخش 3.3).
@@ -69,7 +69,7 @@ Phase 00: ۱۳ فایل مستند (README، CLAUDE، CHANGELOG، NEXT و ۹ ف�
 ### وظایف دقیق
 1. **اسکلت Django** در `backend/`: پروژهٔ `config` با تنظیمات `base/dev/test/prod`، ASGI/WSGI، `apps/common`.
 2. **ابزار کیفیت**: `pyproject.toml`، ruff (lint+format)، mypy تدریجی، pre-commit.
-3. **Docker**: `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml` با `postgres`, `redis`, `minio` (S3-compatible محلی)، `.env.example` با مقادیر ساختگی.
+3. **Docker**: `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml` با `postgres`, `redis` (MinIO طبق P-19 حذف شد؛ object storage در Phase 01 provision نمی‌شود)، `.env.example` با مقادیر ساختگی.
 4. **مدل پایه** (UUIDv4، `created_at`, `updated_at`)، مهاجرت اول فعال‌کنندهٔ `pgcrypto/pg_trgm/btree_gist`.
 5. **پایهٔ API**: DRF، OpenAPI (drf-spectacular)، قالب خطا و صفحه‌بندی طبق `docs/API.md`، `X-Request-ID`، endpointهای `health/live` و `health/ready`.
 6. **Idempotency و outbox**: مدل‌های `common_idempotency_keys` و `common_outbox_events` + سرویس/دکوراتور و تست‌ها.

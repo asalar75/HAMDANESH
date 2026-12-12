@@ -1,50 +1,60 @@
-# گزارش Phase 01 — وضعیت کلی: **IN PROGRESS (COMPLETE نیست)**
+# گزارش Phase 01 — وضعیت کلی: همهٔ معیارهای اجباری PASS؛ **اعلام COMPLETE و PR با مالک است**
 
 شاخه: `hamdanesh-phase-01` · تاریخ: 2026-12-12 · PR ساخته نشده؛ `main` تغییر نکرده؛ Phase 02 شروع نشده.
-**SHA کد (CI روی آن اجرا شده):** `cb0070ae2cbd430d207d9bd14fd527b046437a0d` — CI Run [48943646778](https://github.com/asalar75/HAMDANESH/actions/runs/48943646778): هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`.
-**SHA مستندات:** کامیت بعدی (`git log`)؛ فقط مستندات + دو توضیح comment در `ci.yml` و `compose.dev.yml`؛ هیچ خط اجرایی کد تغییر نکرد. CI آن کامیت جداگانه در انتهای کار بررسی و در گزارش نهایی چت اعلام می‌شود. (هر کامیت مستندی CI را دوباره اجرا می‌کند؛ نتیجهٔ آن‌ها بخشی از این شواهد نیست.)
-
-**چرا COMPLETE نیست:** دو معیار اجباری FAIL هستند و هر دو تصمیم مالک می‌خواهند (جدول §0): ایمیج MinIO پین‌شده قابل pull نیست؛ Redis 8.4 به EOL رسیده است.
+**SHA کد (CI روی آن اجرا شده):** `92d15520d846bd5e13ae4aa14df9b35516e2861a` — CI Run [48946174733](https://github.com/asalar75/HAMDANESH/actions/runs/48946174733): `lint`، `test`، `docker`، `security`، `compose-smoke` هر پنج `success`.
+**SHA مستندات:** کامیت بعدی (`git log`) — فقط مستندات؛ هیچ فایل کد/CI/Compose تغییر نکرد. CI آن کامیت جداگانه بررسی و در گزارش نهایی چت اعلام می‌شود.
+محدودیت‌های شفاف: شواهد Docker/PostgreSQL 17.12/Redis 8.2.13 از CI است (sandbox محلی به Docker Hub دسترسی ندارد)؛ اجراهای محلی روی PostgreSQL 16.15 و Redis 7.0.15 بوده‌اند.
 
 ## 0. معیارها (PASS / FAIL / BLOCKED / NOT RUN)
-| # | معیار | وضعیت | شاهد (محیط، نسخه) |
+| # | معیار | وضعیت | شاهد (محیط، نسخه، فرمان) |
 |---|---|---|---|
-| 1 | Ruff، format، mypy، import-linter | PASS | job `lint` Run 48943646778 (Python 3.13.18)؛ محلی: `All checks passed`، mypy `no issues in 58 files` (mypy 2.4.1 از lock)، `3 kept, 0 broken` |
-| 2 | نصب تمیز از lockfile | PASS | venv تازه: `pip install --require-hashes -r requirements/dev.lock` + `pip check` = No broken requirements؛ CI (lint/test/security) و `docker build` از lock نصب می‌کنند. lockfile: `uv pip compile --generate-hashes` (uv 0.11.32؛ فقط ابزار توسعه؛ P-22) |
-| 3 | `makemigrations --check`، migrate روی DB خالی، rollback، migrate مجدد | PASS | job `test` روی PostgreSQL **17.12**: `No changes detected`؛ `Applying 0001/0002`؛ `Unapplying 0002/0001`؛ `Applying 0001/0002` |
-| 4 | تست‌های unit/integration/api با PostgreSQL و Redis واقعی | PASS | CI: **113 passed** (PostgreSQL 17.12، `redis:8.4-alpine`) |
-| 5 | اعتبار OpenAPI | PASS | CI `spectacular --validate`؛ محلی با `--fail-on-warn` rc=0 |
-| 6 | Docker build | PASS | job `docker` و build چهار ایمیج در `compose-smoke` (Docker 29.4.2، Compose v5.1.3، ubuntu runner) |
-| 7 | Compose config/up، healthها، endpointها (بدون MinIO) | PASS | `compose-smoke`: migrate exit 0؛ db/redis/backend/worker `running healthy restarts=0`؛ beat `running` (بدون healthcheck)؛ `/health/live` و `/health/ready` ⇒ 200 `{"data":...}`؛ schema = `openapi: 3.0.3`؛ لاگ بدون traceback و بدون مقدار راز؛ `down` بدون حذف volume (`pgdata` باقی ماند) |
-| 7b | راه‌اندازی سرویس MinIO | **FAIL** | `pull access denied for minio/minio, repository does not exist` (Run 48942861153). اثر: object storage در Compose بالا نمی‌آید؛ هیچ کد Phase 01 به آن وابسته نیست. اقدام: تصمیم مالک P-19. در smoke عمداً کنار گذاشته شده |
-| 8 | قطع و بازیابی واقعی Redis/DB | PASS | `compose-smoke`: با توقف redis و db: `ready=503`، `live=200`، بدنه بدون `redis://`/`postgres://`/password؛ پس از start: `ready=200`. محلی (PG 16/Redis 7) هم PASS |
-| 9 | Outbox: termination/recovery | PASS | 3 تست worker-واقعی (SIGKILL، lease، reclaim، worker قدیمی) در CI؛ **mutation-verified** محلی (PG 16.15/Redis 7.0.15): حذف ownership guard ⇒ 2 تست FAIL؛ حذف reclaim ⇒ 3 FAIL |
-| 10 | pip-audit و gitleaks در CI | PASS | job `security`: `pip-audit --require-hashes --disable-pip -r requirements/dev.lock` (فقط وابستگی‌های قفل‌شدهٔ پروژه؛ همان فرمان محلی: `No known vulnerabilities found`)؛ gitleaks 8.28.0 با `--redact --exit-code 1` |
-| 11 | همهٔ jobهای CI روی آخرین commit کد | PASS | 5/5 روی `cb0070a` |
-| 12 | نسخهٔ پشتیبانی‌شدهٔ اجزا (V-01..V-04) | **FAIL** | Python 3.13.18 (EOL 2029-10-31)، Django 5.2.20 LTS (2028-04-30)، PostgreSQL 17.12 (2029-11-08) پشتیبانی‌شده‌اند؛ **Redis 8.4 در 2026-08-10 EOL** شده (P-20)؛ Actions/gitleaks یک نسخهٔ major/minor عقب‌اند (کار می‌کنند؛ P-21)؛ MinIO: ردیف 7b |
-| — | `docker compose up` **محلی در sandbox** | BLOCKED | daemon بالا آمد ولی `registry-1.docker.io` توسط سیاست شبکهٔ sandbox رد شد (HTTP 403)؛ شاهد معادل از CI آمده است |
-| — | gitleaks محلی | NOT RUN | فقط در CI (PASS) |
+| 1 | Ruff، format، mypy، import-linter | PASS | job `lint` Run 48946174733؛ محلی: `ruff check`/`format --check`/`mypy apps config tests` (58 فایل، mypy 2.4.1)/`lint-imports` = 3 kept, 0 broken |
+| 2 | نصب تمیز از lockfile | PASS | venv تازه: `pip install --require-hashes -r requirements/dev.lock` + `pip check` = No broken requirements؛ CI و `docker build` از lock |
+| 3 | `makemigrations --check`، migrate از خالی، rollback، migrate مجدد | PASS | job `test` (PostgreSQL 17.12): `No changes detected`، Apply/Unapply/Apply برای 0001/0002 |
+| 4 | تست‌های unit/integration/api با PostgreSQL و Redis واقعی | PASS | CI: **120 passed** (PostgreSQL 17.12، `redis:8.2.13-alpine`)؛ محلی (PG 16/Redis 7): 120 passed |
+| 5 | اعتبار OpenAPI | PASS | CI `spectacular --validate`؛ محلی `--fail-on-warn` rc=0 |
+| 6 | Docker build | PASS | job `docker` و build چهار ایمیج در `compose-smoke` (Docker 29.4.2، Compose v5.1.3) |
+| 7 | Compose config/up، health، endpointها | PASS | `compose-smoke`: migrate exit 0؛ db/redis/backend/worker `running healthy restarts=0`؛ beat `running` (بدون healthcheck)؛ `/health/live`/`ready` ⇒ 200؛ schema `openapi: 3.0.3`؛ لاگ بدون traceback/راز؛ `down` بدون حذف volume |
+| 8 | قطع و بازیابی واقعی Redis/DB | PASS | `compose-smoke` روی Redis 8.2.13/PG 17: `ready=503 live=200` بدون جزئیات اتصال؛ پس از start ⇒ `ready=200` |
+| 9 | Outbox: termination/recovery | PASS | تست‌های worker-واقعی (SIGKILL، lease، reclaim، worker قدیمی) در CI؛ mutation-verified |
+| 9b | Outbox: سقف crash (P-18) | PASS | 5 تست جدید در CI؛ mutation محلی: حذف سقف ⇒ 6 FAIL، `>` ⇒ 5 FAIL، حذف ownership guard ⇒ 2 FAIL |
+| 10 | pip-audit و gitleaks در CI | PASS | job `security`: `pip-audit --require-hashes --disable-pip -r requirements/dev.lock` = No known vulnerabilities (همان فرمان محلی هم)؛ gitleaks 8.30.1: `gitleaks.tgz: OK` سپس `no leaks found` |
+| 11 | همهٔ jobهای CI روی آخرین commit کد | PASS | 5/5 روی `92d1552` |
+| 12 | نسخهٔ پشتیبانی‌شدهٔ اجزا و pin | PASS | Python 3.13.18، Django 5.2.20 LTS، PostgreSQL 17.12، **Redis 8.2.13 LTS** (تا 2030-09-01 طبق مصوبه)، Actions با SHA کامل؛ جدول §4 |
+| — | `docker compose up` **محلی در sandbox** | BLOCKED | daemon بالا آمد ولی `registry-1.docker.io` رد شد (HTTP 403)؛ شاهد معادل از CI |
+| — | gitleaks محلی | NOT RUN | فقط CI (PASS) |
 
-## 1. تاریخچهٔ CI و علت شکست‌ها
-| Run | Commit | نتیجه | علت و اصلاح |
+## 0.1 وضعیت مصوبات مالک P-18..P-22
+| شناسه | وضعیت | خلاصه |
+|---|---|---|
+| P-18 | اجراشده، PASS | سقف تلاش شامل crash؛ `failed` اتمیک در claim؛ خطای قبلی + `lease_expired_max_attempts`؛ بدون تحویل مجدد؛ `OUTBOX_MAX_ATTEMPTS=N` = حداکثر N تحویل |
+| P-19 | اجراشده، PASS | MinIO، volume، متغیرها، `S3_ENDPOINT` و ارجاعات smoke حذف شد؛ هیچ import/runtime وابسته‌ای نبود (120 تست و compose-smoke PASS)؛ قرارداد S3 آینده در اسناد حفظ شد |
+| P-20 | اجراشده، PASS | `redis:8.2.13-alpine` در Compose و CI (آخرین تگ 8.2.x در لحظهٔ اجرا؛ `redis-server v=8.2.13`)؛ Celery 5.7.0/kombu 5.7.0/redis-py 8.2.0 سازگار (تست round-trip و Outbox PASS) |
+| P-21 | اجراشده، PASS (با یک قید) | checkout v7.0.1 `3d3c42e5…`، setup-python v7.1.0 `6d4fd22b…` (commit امضاشده؛ setup-python release immutable+attestation)؛ `persist-credentials: false`؛ مجوز `contents: read`؛ هشدار Node 20 حذف شد. **قید:** commit gitleaks امضا ندارد؛ یکپارچگی با sha256 همان release (برابر checksums رسمی) |
+| P-22 | اجراشده، PASS | uv 0.11.32 در `requirements/uv.txt`؛ `compile.sh [--clean]`؛ بازتولید از صفر بدون هیچ diff؛ نصب با pip؛ uv در ایمیج/CI runtime نیست |
+
+## 1. تاریخچهٔ CI
+| Run | Commit | نتیجه | توضیح |
 |---|---|---|---|
-| 44658903077 / 44803172877 | `4396020` / `a999f2c` | failure | `TemplateDoesNotExist: drf_spectacular/swagger_ui.html` ⇒ `TEMPLATES` اضافه شد (F-07) |
-| 44804333366 | `4f1d79c` | failure (109 passed، 1 failed) | **خطای طراحی تست:** شبیه‌سازی take-over درون تراکنش handler با `LeaseLost` rollback می‌شد. اصلاح: thread با اتصال مستقل + `transaction=True`؛ mutation-verified (commit `d065baf`) |
-| 48776190571 | `d065baf` | success | — |
-| 48942861153 | `a0a5cf5` | failure (compose-smoke) | MinIO قابل pull نیست (7b) |
-| 48943125739 | `ad7b600` | failure (compose-smoke) | **باگ واقعی:** `celery beat` با `PermissionError: celerybeat-schedule` بالا نمی‌آمد (`/app` برای کاربر غیر root قابل‌نوشتن نیست) ⇒ `--schedule=/tmp/celerybeat-schedule` (F-11) |
-| 48943365486 | `1647809` | success | — |
-| 48943646778 | `cb0070a` | success | rollback مهاجرت و outage/recovery اضافه شد؛ **SHA کد نهایی** |
+| 44658903077 / 44803172877 | `4396020` / `a999f2c` | failure | `TemplateDoesNotExist` Swagger ⇒ `TEMPLATES` (F-07) |
+| 44804333366 | `4f1d79c` | failure | خطای طراحی تست lease (تست، نه سرویس) ⇒ اصلاح با اتصال مستقل |
+| 48942861153 | `a0a5cf5` | failure | ایمیج MinIO قابل pull نبود ⇒ P-19 |
+| 48943125739 | `ad7b600` | failure | `celery beat` `PermissionError` روی `/app` ⇒ schedule در `/tmp` |
+| 48943646778 | `cb0070a` | success | کد نهایی دور قبل |
+| 48945864513 | `7f2ff2e` | success | workflow موقت verify |
+| 48946161306 | `67bc3cd` | cancelled | جایگزین شد (concurrency)؛ این commit یک E501 ruff داشت که من پیش از push ندیدم |
+| **48946174733** | **`92d1552`** | **success** | **SHA کد نهایی** (رفع E501) |
 
-## 2. یافته‌های بیشتر (دور اعتبارسنجی محیط)
+## 2. یافته‌ها
 | # | شدت | یافته | وضعیت |
 |---|---|---|---|
-| F-11 | Important | beat در Compose کرش می‌کرد (بالا) | رفع‌شده؛ شاهد: `compose-smoke` |
-| F-12 | Medium | mypy 2.4.1 (از lock) دو خطای typing در تست جدید داد (`proc.stdout` اختیاری) | رفع‌شده با assert صریح |
-| F-13 | Important | ایمیج MinIO پین‌شده pull نمی‌شود | **باز** — P-19 |
-| F-14 | Important | Redis 8.4 EOL | **باز** — P-20 |
-| F-15 | Medium | **پیام سمی:** `_claim` پس از crash هر بار `attempts` را زیاد می‌کند ولی سقفی نیست؛ فقط خطای handler به `failed` می‌رسد. قرارداد تعریف‌نشده است | **باز** — P-18 (بدون ابداع semantics؛ تست خاصی ننوشتم) |
-| F-16 | Low | Actions و gitleaks عقب‌اند (هشدار Node 20) | باز — P-21 |
+| F-11 | Important | beat در Compose کرش می‌کرد | رفع‌شده |
+| F-12 | Medium | خطای mypy 2.4 در تست جدید | رفع‌شده |
+| F-13 | Important | ایمیج MinIO قابل pull نیست | **بسته** — P-19 (حذف) |
+| F-14 | Important | Redis 8.4 EOL | **بسته** — P-20 (8.2.13 LTS) |
+| F-15 | Medium | پیام سمی بی‌نهایت worker را می‌کشت | **بسته** — P-18 |
+| F-16 | Low | Actions/gitleaks عقب و Node 20 | **بسته** — P-21 |
+| F-17 | Low | commit gitleaks امضا ندارد؛ فقط checksum همان release | **پذیرفته‌شده با قید**؛ ارتقای بعدی نیازمند تکرار بررسی |
 
 ## 3. یافته‌های ممیزی ایستا (دور قبل) — تاریخی
 شدت: Important = رفتار نادرست/ناامن قابل‌اثبات از روی کد؛ Medium؛ Low. ستون «شاهد» در دور اول نوشته شد؛ **وضعیت به‌روز (2026-12-12): همهٔ تست‌های integration/api نام‌برده در CI Run 48943646778 روی PostgreSQL 17.12 و Redis 8.4 اجرا و PASS شدند** (113 passed)؛ عبارت «NOT RUN» در این ستون تاریخی است.
@@ -64,28 +74,28 @@
 
 نکات تصمیم‌محور (بدون اصلاح خودسرانه): `CsrfViewMiddleware` عمداً نصب نیست و `SECURE_PROXY_SSL_HEADER` به proxy مورد اعتماد وابسته است؛ هر دو در `DEPLOYMENT.md` ثبت شد و با تصمیم احراز هویت (Phase 02) بازبینی شود. `response_body` ذخیره‌شده در DB می‌تواند داده حساس پاسخ را نگه دارد؛ هنگام افزودن endpointهای حساس بازبینی شود.
 
-## 4. نسخه‌ها و منابع (`docs/DECISIONS.md` §1.2، بررسی 2026-12-12)
-| مورد | نسخه/یافته | منبع |
+## 4. نسخه‌ها و منابع (`docs/DECISIONS.md` §1.2، 2026-12-12)
+| مورد | نسخه | منبع |
 |---|---|---|
-| Python | 3.13.18 (2026-10-25)، EOL 2029-10-31 | endoflife.date (نسخهٔ ذخیره‌شده) |
-| Django | 5.2.20 (2026-12-02) LTS، EOL 2028-04-30 | endoflife.date + lock |
-| PostgreSQL | 17.12، EOL 2029-11-08 (CI: 17.12) | endoflife.date؛ لاگ CI |
-| Redis | 8.4 EOL 2026-08-10؛ 8.10/8.12 فعال | endoflife.date |
-| DRF 3.18.3، drf-spectacular 0.30.0، Celery 5.7.0، redis-py 8.2.0، psycopg 3.3.10، gunicorn 23.0.0، pytest 9.2.0، ruff 0.17.7، mypy 2.4.1، import-linter 2.17، pip-audit 2.10.1 | قفل‌شده با hash | `backend/requirements/*.lock` (PyPI) |
-| `actions/checkout` / `setup-python` | آخرین v7.0.1 / v7.1.0؛ پروژه v4/v5 | صفحهٔ release GitHub (نسخهٔ ذخیره‌شده؛ بدون سال در متن صفحه) |
-| gitleaks | آخرین v8.30.1؛ پروژه 8.28.0 | همان |
-| MinIO | آخرین تگ سورس `RELEASE.2025-10-15T17-29-55Z`؛ ایمیج پین‌شده pull نمی‌شود | صفحهٔ release؛ CI Run 48942861153 |
-
-محدودیت: GitHub API برای مخزن‌های ثالث در این sandbox مسدود بود؛ صفحات release/endoflife نسخهٔ ذخیره‌شده با تاریخ بازیابی بودند. این‌ها «تأیید نسخه» برای تصمیم مالک‌اند، نه تصمیم جدید.
+| Python | 3.13.18، EOL 2029-10-31 | endoflife.date (نسخهٔ ذخیره‌شده) |
+| Django | 5.2.20 LTS، EOL 2028-04-30 | endoflife.date + lock |
+| PostgreSQL | 17.12 (CI) | لاگ CI |
+| Redis | 8.2.13-alpine (`redis-server v=8.2.13`؛ index digest `sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3`) | `git ls-remote redis/redis`؛ اجرای CI |
+| کتابخانه‌ها | DRF 3.18.3، drf-spectacular 0.30.0، Celery 5.7.0، redis-py 8.2.0، psycopg 3.3.10، gunicorn 23.0.0، pytest 9.2.0، ruff 0.17.7، mypy 2.4.1، import-linter 2.17، pip-audit 2.10.1 | lockfileها (hash) |
+| `actions/checkout` | v7.0.1 = `3d3c42e5aac5ba805825da76410c181273ba90b1` (commit `verified: valid`) | GitHub API از runner |
+| `actions/setup-python` | v7.1.0 = `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` (commit `verified: valid`؛ `gh release verify` ✓ immutable) | همان |
+| gitleaks | v8.30.1، commit `83d9cd684c87d95d656c1458ef04895a7f1cbd8e` (unsigned)، linux_x64 sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` | checksums رسمی release؛ `sha256sum -c` OK |
+| uv | 0.11.32 | `requirements/uv.txt` |
 
 ## 5. فایل‌های ایجادشده/تغییرکرده
 - `backend/`: `pyproject.toml`, `manage.py`, `config/{__init__,asgi,wsgi,celery,urls}.py`, `config/settings/{base,dev,test,prod}.py`, `apps/common/{apps,exceptions,middleware,money,request_context,tasks}.py`, `apps/common/models/{base,fields,idempotency,outbox}.py`, `apps/common/services/{idempotency,outbox}.py`, `apps/common/api/{errors,health,idempotent,pagination,permissions,serializers,urls,views}.py`, `apps/common/contracts/__init__.py`, `apps/common/migrations/{0001_extensions,0002_idempotency_outbox}.py`, `.dockerignore`، و `tests/` (unit: 2 فایل؛ integration: 4 فایل؛ api: 5 فایل + `urls.py`).
 - `deploy/docker/Dockerfile.backend`, `deploy/compose/compose.dev.yml`, `.env.example`, `.gitignore`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`.
 - مستندات: `README.md`, `NEXT.md`, `CHANGELOG.md`, `docs/{DECISIONS,DATABASE,API,TESTING,DEPLOYMENT}.md`, `docs/qa/PHASE-01-ENV-CHECKLIST.md`, این گزارش.
 - **افزوده‌شده در دور اعتبارسنجی محیط (2026-12-12):** `backend/requirements/{prod,dev}.lock`, `backend/tests/integration/{test_outbox_recovery,outbox_worker_process}.py`, `deploy/scripts/compose-smoke.sh`؛ تغییر: `.github/workflows/ci.yml`, `deploy/docker/Dockerfile.backend`, `deploy/compose/compose.dev.yml` (beat)، `backend/pyproject.toml` (توضیح)، `docs/{DECISIONS,TESTING,DEPLOYMENT}.md`, `NEXT.md`, `CHANGELOG.md`, `docs/qa/PHASE-01-ENV-CHECKLIST.md`, این گزارش.
+- **افزوده/تغییر در دور مصوبات P-18..P-22 (2026-12-12):** `backend/requirements/{uv.txt,compile.sh}`، بازتولید `backend/requirements/{prod,dev}.lock`، `backend/apps/common/services/outbox.py`، `backend/tests/integration/test_outbox_recovery.py`، `backend/config/settings/base.py` (حذف `S3_ENDPOINT`)، `.github/workflows/ci.yml` (SHA pin، Redis 8.2.13، gitleaks 8.30.1)، `deploy/compose/compose.dev.yml` (حذف MinIO، Redis 8.2.13)، `deploy/scripts/compose-smoke.sh`، `.env.example`، `docs/{DECISIONS,DATABASE,DEPLOYMENT,TESTING,ROADMAP}.md`، `NEXT.md`، `CHANGELOG.md`، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، این گزارش. (workflow موقت `tmp-verify-pins.yml` فقط برای خواندن SHA/امضا ساخته و در همان کار حذف شد.)
 
 ## 6. انحراف از مستندات (ثبت‌شده)
 Outbox ستون‌های `status`, `available_at`, `locked_until`, `last_error` و ایندکس جزئی متفاوت دارد (در `docs/DATABASE.md` به‌روز شد). `user_id` در idempotency تا Phase 02 بدون FK است. CORS فعال نشد (کلاینت cross-origin وجود ندارد). تصمیم‌های D-18..D-23 و P-02/03/04/05/12/13 دست‌نخورده‌اند؛ هیچ ماژول دامنه/درگاه/SMS/Push اضافه نشد.
 
 ## 7. گام بعد (اقدام مالک)
-1. تصمیم دربارهٔ P-19 (MinIO) و P-20 (Redis) — تا آن زمان Phase 01 COMPLETE اعلام نمی‌شود. 2. تصمیم دربارهٔ P-18 (پیام سمی)، P-21، P-22. 3. پس از بستن FAILها: بازبینی مالک و فقط با دستور صریح او PR.
+همهٔ معیارهای اجباری PASS هستند. بازبینی مالک؛ **اعلام COMPLETE و ساخت PR فقط با دستور صریح او**. آیتم‌های اختیاری آینده: ارتقای دوره‌ای Redis 8.2.x/Actions با تکرار تأیید امضا؛ اگر بخواهید gitleaks با امضای مستقل تأیید شود باید upstream آن را ارائه کند.

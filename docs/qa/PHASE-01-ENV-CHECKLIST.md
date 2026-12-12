@@ -1,6 +1,6 @@
 # PHASE-01 — فهرست اعتبارسنجی در محیط واقعی
 
-> **وضعیت 2026-12-12:** همهٔ بندها در CI (Run 48943646778 روی `cb0070a`) یا محلی اجرا شده‌اند؛ نتایج و وضعیت PASS/FAIL/BLOCKED هر بند در `docs/reports/PHASE-01-REPORT.md` §0. باقی‌مانده: **FAIL** ایمیج MinIO (P-19) و Redis 8.4 EOL (P-20) — تصمیم مالک. بند 3 (compose) با `bash deploy/scripts/compose-smoke.sh` و job `compose-smoke` اجرا می‌شود (MinIO کنار گذاشته شده). بند 6 (قطع Redis/DB) در همان اسکریپت است؛ بند «توقف worker» با `tests/integration/test_outbox_recovery.py`.
+> **وضعیت 2026-12-12 (پس از مصوبات P-18..P-22):** همهٔ بندها در CI (Run 48946174733 روی `92d1552`: lint، test، docker، security، compose-smoke، همه `success`) اجرا و PASS شده‌اند؛ جدول معیارها در `docs/reports/PHASE-01-REPORT.md` §0. Redis = `redis:8.2.13-alpine`؛ MinIO حذف شده است. بند 3 با `bash deploy/scripts/compose-smoke.sh` و job `compose-smoke`؛ بند 6 در همان اسکریپت؛ «توقف worker» و سقف crash با `tests/integration/test_outbox_recovery.py`.
 
 ## 0. پیش‌نیاز
 Docker (با Compose v2)، Python 3.13، دسترسی به PyPI و GitHub. `cp .env.example .env`.
@@ -11,7 +11,7 @@ cd backend && python -m venv .venv && . .venv/bin/activate
 pip install ".[dev]" && pip freeze > /tmp/freeze.txt     # سپس lockfile تولید و commit شود
 pip-audit --skip-editable
 ```
-نسخه‌های دقیق کتابخانه‌ها، تگ‌های Actions/MinIO/gitleaks را با منبع رسمی تأیید و در `docs/DECISIONS.md` (V-04) ثبت کنید.
+نسخه‌های دقیق کتابخانه‌ها، تگ‌های Actions/gitleaks (MinIO حذف شد: P-19) را با منبع رسمی تأیید و در `docs/DECISIONS.md` (V-04) ثبت کنید.
 
 ## 2. کیفیت ایستا
 ```bash
@@ -58,5 +58,5 @@ docker compose ... start redis ; docker compose ... stop db ; curl -i .../ready
 - migration `0002` دست‌نویس: **رفع** (`makemigrations --check` = No changes detected، CI PG 17.12).
 - `drf-spectacular` (`ErrorResponse`، `TomanField`): **رفع** (`spectacular --validate` و `--fail-on-warn` PASS).
 - `CursorPagination`، `start_worker` با Redis واقعی: **رفع** (تست‌های api/integration در CI PASS).
-- healthcheck `worker`: **رفع** (healthy در compose-smoke)؛ healthcheck/ایمیج MinIO: **باز** (P-19).
-- باز: P-18 (پیام سمی)، P-20 (Redis EOL)، P-21 (Actions/gitleaks).
+- healthcheck `worker`: **رفع** (healthy در compose-smoke)؛ MinIO: **حذف شد** (P-19، مصوب).
+- مصوبات P-18..P-22 **اجرا شد** (CI Run 48946174733 روی `92d1552`): سقف crash، حذف MinIO، Redis 8.2.13، pin کامل CI، uv pinشده؛ جزئیات در گزارش و `docs/DECISIONS.md`.

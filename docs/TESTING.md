@@ -114,3 +114,6 @@ Pull Request بدون سبز بودن دروازه‌ها ادغام نمی‌ش
 ## وابستگی‌ها
 نصب فقط از lockfile: `pip install --require-hashes -r backend/requirements/dev.lock` (CI و ایمیج Docker همین را استفاده می‌کنند؛ بازتولید: سربرگ هر lockfile).
 
+### سقف تلاش Outbox (P-18) — تست‌ها
+در همان `test_outbox_recovery.py` (PostgreSQL/Redis واقعی، worker واقعی، بدون mock/sleep): crash مکرر تا سقف ⇒ `failed` و عدم تحویل مجدد؛ مرز دقیق (`CAP-1` تحویل می‌شود، `CAP` و `CAP+1` ⇒ `failed`)؛ حفظ خطای قبلی (≤ 200 نویسه)؛ ۴ worker هم‌زمان روی ۶ رخداد سوخته: هر رخداد دقیقاً یک‌بار `failed`؛ worker قدیمی پس از `failed` شدن `lost` می‌شود. **Mutation-verified:** حذف سقف ⇒ 6 تست FAIL؛ `>` به‌جای `>=` ⇒ 5 FAIL؛ حذف ownership guard ⇒ 2 FAIL.
+

@@ -52,8 +52,8 @@
 |---|---|---|---|---|
 | V-01 | Python | 3.13 (آخرین وصله در منبع: 3.13.18؛ پشتیبانی تا 2029-10-31) | انتخاب‌شده | endoflife.date؛ ایمیج `python:3.13-slim-bookworm` (پین کردن وصله/digest در انتشار: PENDING VERIFICATION) |
 | V-02 | Django | 5.2 LTS، `~=5.2.19` (پشتیبانی تا 2028-04-30) | انتخاب‌شده | endoflife.date: 5.2.19 در 2026-11-03؛ 6.0/6.1 غیر LTS، انتخاب نشد |
-| V-03 | PostgreSQL / Redis | PostgreSQL 17 (17.12؛ EOL 2029-11-08)، Redis 8.4 (8.4.8) | انتخاب‌شده | endoflife.date؛ PostgreSQL 18 هم موجود است ولی نسخهٔ بالغ‌تر ترجیح داده شد؛ نسخهٔ نهایی را مالک تأیید کند؛ **یافتهٔ 2026-12-12:** طبق endoflife.date چرخهٔ Redis 8.4 در 2026-08-10 به EOL رسیده (چرخه‌های جدیدتر: 8.10 و 8.12 بدون EOL) ⇒ P-20؛ PostgreSQL 17.12 در CI استفاده شد |
-| V-04 | کتابخانه‌های Python، Actions، gitleaks، MinIO | کتابخانه‌ها: بازه در `backend/pyproject.toml` + **lockfile با hash** در `backend/requirements/{prod,dev}.lock` (حل‌شده، 2026-12-12)؛ Actions `checkout@v4`/`setup-python@v5`؛ `GITLEAKS_VERSION=8.28.0`؛ تگ MinIO | **بخشی حل‌شده؛ یافته‌های باز → P-19..P-21** | PyPI/uv (قفل واقعی)؛ صفحات رسمی release در GitHub (نسخهٔ ذخیره‌شده با تاریخ؛ GitHub API برای مخزن‌های ثالث در این محیط مسدود بود). یافته‌ها: آخرین `actions/checkout` = v7.0.1 و `setup-python` = v7.1.0 (نسخهٔ فعلی v4/v5 کار می‌کند ولی هشدار Node 20 می‌دهد)؛ آخرین gitleaks = v8.30.1؛ تگ MinIO پین‌شده **قابل pull نیست** (`pull access denied … repository does not exist`، CI Run 48943125739) و صفحهٔ upstream می‌گوید ایمیج آماده منتشر نمی‌شود |
+| V-03 | PostgreSQL / Redis | PostgreSQL 17 (17.12؛ EOL 2029-11-08)، **Redis Open Source 8.2 LTS، تگ دقیق `redis:8.2.13-alpine`** (طبق مصوبهٔ P-20) | انتخاب‌شده | endoflife.date؛ `git ls-remote --tags redis/redis` (آخرین تگ 8.2.x = 8.2.13، 2026-12-12)؛ CI: `redis-server v=8.2.13`، index digest `sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3`؛ Redis 8.4 در 2026-08-10 EOL شد و کنار گذاشته شد |
+| V-04 | کتابخانه‌ها، Actions، gitleaks، lockfile | **حل‌شده (2026-12-12):** کتابخانه‌ها در `backend/requirements/{prod,dev}.lock` با hash؛ `actions/checkout` v7.0.1 = `3d3c42e5aac5ba805825da76410c181273ba90b1` (commit امضاشده، `verified: valid`)؛ `actions/setup-python` v7.1.0 = `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` (commit امضاشده + release immutable و attestation معتبر)؛ gitleaks v8.30.1 با sha256 تاربال linux_x64 = `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`؛ uv 0.11.32 (`backend/requirements/uv.txt`) | **تأییدشده** | `git ls-remote` + GitHub API از runner (تأیید امضا)؛ فایل checksums رسمی gitleaks برابر با تاربال دانلودشده (`sha256sum -c` OK). **قید:** commit مربوط به gitleaks `83d9cd684c87d95d656c1458ef04895a7f1cbd8e` امضا ندارد و release آن attestation ندارد؛ یکپارچگی فقط با sha256 فایل checksums همان release (نه امضای مستقل) تضمین می‌شود. `checkout` v7.0.1 هم attestation ندارد ولی commit آن امضای معتبر دارد. MinIO از Compose حذف شد (P-19) |
 
 ## 2. تصمیم‌های پیشنهادی (P) — نیازمند تأیید
 
@@ -72,11 +72,11 @@
 | P-15 | تولید کلاینت API ادمین از OpenAPI | کاهش ناسازگاری | نوشتن دستی | 02 |
 | P-16 | `Accept-Language`/ترجمه با کلید و فایل‌های `.po` در بک‌اند + ARB در Flutter | استاندارد | JSON سفارشی | 01 |
 | P-17 | **مرز فازهای 05 و 06 (قرارداد پرداخت)**: فاز 05 فقط «قرارداد» رزرو/مشاوره با پرداخت را تعریف می‌کند (پورت `PaymentsPort`، رویدادها، ماشین وضعیت `held→confirmed`، `order_id` بدون FK)؛ فاز 06 دفترکل، پرداخت واقعی، کیف پول، کمیسیون، بازپرداخت و تسویه را پیاده‌سازی و FK را اضافه می‌کند. جهت وابستگی فقط 06 → 05 است. جزئیات: `ARCHITECTURE.md` §11 و `ROADMAP.md`. (اصل مرزبندی دستور مالک است؛ جزئیات فنی قرارداد در آغاز Phase 05 تأیید شود) | رفع وابستگی دوری و پیاده‌سازی ناقص پرداخت در 05 | تعریف کامل پرداخت پیش از رزرو | 05/06 |
-| P-18 | سقف تلاش برای رخدادی که worker را crash می‌کند (poison message) | در قرارداد فعلی فقط خطای handler پس از `OUTBOX_MAX_ATTEMPTS` به `failed` می‌رسد؛ claim مجدد پس از crash هم `attempts` را زیاد می‌کند ولی سقف ندارد، پس پیام سمی می‌تواند بی‌نهایت worker را بکشد (رفتار فعلی با تست مستند نشده تا مالک تصمیم بگیرد) | الف) اعمال سقف در `_claim` (attempts ≥ حداکثر ⇒ `failed`)؛ ب) فقط هشدار/متریک | 01 (پیش از اولین handler واقعی) |
-| P-19 | جایگزین ایمیج MinIO در Compose | تگ پین‌شده pull نمی‌شود؛ سرویس در smoke test حذف شد | الف) ساخت ایمیج از سورس با تگ داخلی؛ ب) سرویس سازگار S3 دیگر؛ ج) حذف از Compose تا فاز storage (هیچ کد Phase 01 از آن استفاده نمی‌کند) — هیچ‌کدام بررسی/تأیید نشده | 01 |
-| P-20 | نسخهٔ Redis (8.4 در 2026-08-10 EOL شده) | نسخهٔ پشتیبانی‌شده؛ تست‌ها فقط روی 8.4 اجرا شده‌اند | ارتقا به 8.10 یا 8.12 و اجرای مجدد CI؛ یا پذیرش آگاهانهٔ ریسک | 01 |
-| P-21 | ارتقای Actions (`checkout`، `setup-python`) و gitleaks | آخرین نسخه‌ها v7.0.1، v7.1.0 و v8.30.1؛ نسخهٔ فعلی کار می‌کند ولی Node 20 منسوخ است | ارتقا با آزمون CI و پین به SHA | 01 |
-| P-22 | ابزار تولید lockfile: `uv pip compile --generate-hashes` | خروجی فرمت ساده `requirements` با hash است؛ uv فقط ابزار توسعه است و در ایمیج/CI اجرا نمی‌شود | `pip-tools`؛ `pip freeze` (رد شد: نسخه‌های گذرا/آلوده) | 01 |
+| P-18 (✔ مصوب و اجراشده 2026-12-12) | سقف تلاش برای رخدادی که worker را crash می‌کند (poison message) | در قرارداد فعلی فقط خطای handler پس از `OUTBOX_MAX_ATTEMPTS` به `failed` می‌رسد؛ claim مجدد پس از crash هم `attempts` را زیاد می‌کند ولی سقف ندارد، پس پیام سمی می‌تواند بی‌نهایت worker را بکشد (رفتار فعلی با تست مستند نشده تا مالک تصمیم بگیرد) | الف) اعمال سقف در `_claim` (attempts ≥ حداکثر ⇒ `failed`)؛ ب) فقط هشدار/متریک | 01 (پیش از اولین handler واقعی) |
+| P-19 (✔ مصوب و اجراشده 2026-12-12) | جایگزین ایمیج MinIO در Compose | تگ پین‌شده pull نمی‌شود؛ سرویس در smoke test حذف شد | الف) ساخت ایمیج از سورس با تگ داخلی؛ ب) سرویس سازگار S3 دیگر؛ ج) حذف از Compose تا فاز storage (هیچ کد Phase 01 از آن استفاده نمی‌کند) — هیچ‌کدام بررسی/تأیید نشده | 01 |
+| P-20 (✔ مصوب و اجراشده 2026-12-12) | نسخهٔ Redis (8.4 در 2026-08-10 EOL شده) | نسخهٔ پشتیبانی‌شده؛ تست‌ها فقط روی 8.4 اجرا شده‌اند | ارتقا به 8.10 یا 8.12 و اجرای مجدد CI؛ یا پذیرش آگاهانهٔ ریسک | 01 |
+| P-21 (✔ مصوب و اجراشده 2026-12-12) | ارتقای Actions (`checkout`، `setup-python`) و gitleaks | آخرین نسخه‌ها v7.0.1، v7.1.0 و v8.30.1؛ نسخهٔ فعلی کار می‌کند ولی Node 20 منسوخ است | ارتقا با آزمون CI و پین به SHA | 01 |
+| P-22 (✔ مصوب و اجراشده 2026-12-12) | ابزار تولید lockfile: `uv pip compile --generate-hashes` | خروجی فرمت ساده `requirements` با hash است؛ uv فقط ابزار توسعه است و در ایمیج/CI اجرا نمی‌شود | `pip-tools`؛ `pip freeze` (رد شد: نسخه‌های گذرا/آلوده) | 01 |
 
 ### مصوبات مالک — 2026-12-12 (P-18 تا P-22)
 
@@ -91,6 +91,16 @@
 | P-22 | **uv برای تولید lockfile حفظ شود.** | `uv pip compile --generate-hashes` خروجی استاندارد requirements تولید می‌کند و runtime/CI نصب همچنان با pip و hash انجام می‌شود. نسخهٔ uv به‌صورت دقیق در مستندات/tooling pin شود؛ uv وارد image اجرایی یا runtime نشود. |
 
 این مصوبات فقط همین موارد را می‌پوشانند؛ P-17، OQها و تصمیم‌های دیگر تغییر نمی‌کنند. Claude مجاز است تغییرات فنی لازم را فقط در شاخهٔ `hamdanesh-phase-01` پیاده‌سازی و اعتبارسنجی کند؛ ساخت PR، merge، تغییر `main` یا شروع Phase 02 همچنان نیازمند دستور جداگانهٔ مالک است.
+
+**شواهد اجرا (2026-12-12، کد: `92d1552`، CI Run 48946174733 — هر پنج job `success`):**
+
+| شناسه | نتیجهٔ اجرا |
+|---|---|
+| P-18 | `_claim` رخدادی را که پس از آخرین تلاش مجاز دوباره due شود (`attempts ≥ OUTBOX_MAX_ATTEMPTS`، lease منقضی) زیر `FOR UPDATE SKIP LOCKED` و در همان تراکنش `failed` می‌کند؛ `attempts` دست‌نخورده، خطای قبلی حفظ و `; lease_expired_max_attempts` افزوده می‌شود؛ هرگز دوباره تحویل نمی‌شود؛ worker قدیمی `lost` می‌شود. شمارندهٔ `failed` خروجی `publish_pending` این انتقال را هم می‌شمارد. معنا: `OUTBOX_MAX_ATTEMPTS=N` یعنی حداکثر N تحویل. ناسازگاری قرارداد: ندارد؛ فقط رفتار پیش‌تر نامحدود crash محدود شد |
+| P-19 | سرویس/volume/متغیرهای MinIO و تنظیم بلااستفادهٔ `S3_ENDPOINT` حذف شد؛ هیچ جایگزینی افزوده نشد؛ قرارداد S3-compatible برای فاز storage آینده در مستندات حفظ شد (در Phase 01 هیچ object storage محلی provision نمی‌شود) |
+| P-20 | `redis:8.2.13-alpine` در Compose و سرویس CI؛ 120 تست، outage/recovery، Outbox و smoke روی آن PASS |
+| P-21 | SHAهای کامل بالا؛ `persist-credentials: false`؛ `permissions: contents: read` حفظ شد؛ هشدار Node 20 در CI دیگر دیده نمی‌شود؛ gitleaks با `--redact --exit-code 1` و `sha256sum -c`؛ نتیجه `no leaks found` |
+| P-22 | uv 0.11.32 پین شد؛ `bash requirements/compile.sh [--clean]`؛ بازتولید از صفر با lockهای موجود **بدون هیچ تفاوتی** (0 خط)؛ نصب با `pip --require-hashes`؛ uv در ایمیج/CI runtime نیست |
 
 ### یادداشت دربارهٔ تغییر فناوری
 هیچ فناوری از فهرست مالک جایگزین نشده است. تنها افزودهٔ فناوری Celery (P-04) است که مالک صریحاً تأیید کرد. هر فناوری دیگر بدون اجازهٔ مالک تغییر نمی‌کند.
