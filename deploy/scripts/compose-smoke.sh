@@ -52,6 +52,33 @@ for v in DJANGO_SECRET_KEY POSTGRES_PASSWORD MINIO_ROOT_PASSWORD; do
 done
 echo "logs: clean"
 
+# Real dependency outage and recovery: readiness must drop to 503 (without leaking connection
+# details) while liveness stays 200, and must recover once the dependency is back.
+code() { curl -s -o /dev/null -w '%{http_code}' "$base/health/$1"; }
+wait_code() {  # wait_code <expected-http-code> <live|ready>; bounded retry, no fixed sleeps
+  for _ in $(seq 1 30); do [ "$(code "$2")" = "$1" ] && return 0; sleep 2; done
+  echo "timeout: health/$2 never returned $1"; return 1
+}
+for dep in redis db; do
+  dc stop "$dep"
+  wait_code 503 ready
+  [ "$(code live)" = "200" ]
+  body=$(curl -s "$base/health/ready")
+  if grep -qiE "redis://|postgres://|password" <<<"$body"; then echo "connection details leaked: $body"; exit 1; fi
+  echo "$dep down: ready=503 live=200 (no connection details in body)"
+  dc start "$dep"
+  wait_code 200 ready
+  echo "$dep recovered: ready=200"
+done
+
+# Outage logs may legitimately contain errors, but must still never contain secret values.
+logs=$(dc logs --no-color 2>&1)
+for v in DJANGO_SECRET_KEY POSTGRES_PASSWORD; do
+  val=$(grep -E "^$v=" .env | cut -d= -f2-)
+  if grep -qF -- "$val" <<<"$logs"; then echo "secret value of $v leaked into logs after outage"; exit 1; fi
+done
+echo "logs after outage: no secret values"
+
 dc down --remove-orphans
 docker volume ls --format '{{.Name}}' | grep -q 'hamdanesh-dev_pgdata' && echo "volume pgdata preserved after down"
 trap - EXIT

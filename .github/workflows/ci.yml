@@ -64,6 +64,10 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
       - name: apply migrations on a clean database
         run: python manage.py migrate --noinput
+      - name: migration rollback and re-apply (0002 -> 0001 -> 0)
+        run: |
+          python manage.py migrate common zero --noinput
+          python manage.py migrate --noinput
       - name: OpenAPI schema validates
         run: python manage.py spectacular --validate --file /tmp/schema.yml
       - name: tests (unit + integration + api)
