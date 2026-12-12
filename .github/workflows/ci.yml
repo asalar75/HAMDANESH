@@ -1,5 +1,5 @@
-# CI (P-13). Action versions are major tags; exact SHA pinning is PENDING VERIFICATION (V-04):
-# the GitHub API was unreachable when this file was written. Nothing here has been executed yet.
+# CI (P-13). Executed on GitHub (see docs/reports/PHASE-01-REPORT.md). Action versions are major
+# tags (v4/v5; newer majors exist, upgrade proposal P-21); SHA pinning is part of that proposal.
 name: ci
 
 on:

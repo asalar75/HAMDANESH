@@ -107,3 +107,10 @@ Pull Request بدون سبز بودن دروازه‌ها ادغام نمی‌ش
 | وابستگی به سرویس بیرونی | Fake/Contract test؛ تست sandbox PSP فقط دستی و پس از تأیید |
 | داده‌ی ناکافی برای عملکرد | تولید داده‌ی مصنوعی مقیاس‌پذیر |
 | تغییر قوانین/زمان | ماژول زمان جدا و تست‌های وابسته به `tzdata` |
+
+## Phase 01 — بازیابی Outbox با worker واقعی (2026-12-12)
+`backend/tests/integration/test_outbox_recovery.py` با **فرایند OS جدا** برای worker (`outbox_worker_process.py`)، PostgreSQL و Redis واقعی؛ بدون mock/sleep: هماهنگی با barrier روی stdout/stdin (`CLAIMED` سپس انتظار/SIGKILL) و انقضای lease با جابه‌جایی `locked_until` به گذشته. سه سناریو: (1) kill مرحلهٔ پردازش ⇒ عدم claim تا انقضا ⇒ reclaim و اجرای اثر دقیقاً یک‌بار؛ (2) reclaim سپس خطای handler ⇒ `pending` با backoff درجهٔ دوم؛ (3) worker قدیمی پس از reclaim بیدار می‌شود ⇒ `lost=1` و وضعیت مالک جدید دست‌نخورده (اثر خارجی طبق قرارداد at-least-once ممکن است دوبار اجرا شود). **Mutation-verified:** حذف ownership guard یا حذف reclaim هر دو تست‌ها را FAIL می‌کند. رفتار «پیام سمی» تعریف‌نشده است ⇒ P-18.
+
+## وابستگی‌ها
+نصب فقط از lockfile: `pip install --require-hashes -r backend/requirements/dev.lock` (CI و ایمیج Docker همین را استفاده می‌کنند؛ بازتولید: سربرگ هر lockfile).
+

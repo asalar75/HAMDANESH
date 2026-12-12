@@ -1,6 +1,6 @@
 # PHASE-01 — فهرست اعتبارسنجی در محیط واقعی
 
-> **وضعیت 2026-12-11:** بندهای 1 (به‌جز lockfile/V-04)، 2، 4، 5 و بخش Redis/DB از بند 6 محلی (PG 16/Redis 7) و در CI (PG 17/Redis 8.4) اجرا شده‌اند؛ نتیجه در `docs/reports/PHASE-01-REPORT.md` §0. هنوز باقی: بند 3 (`docker compose up`/healthcheck)، توقف worker، V-04، lockfile، اجرای مجدد CI. (متن اولیهٔ زیر:) همهٔ موارد زیر در محیط نویسندهٔ کد **NOT RUN** بودند (بدون Docker daemon، PostgreSQL، Redis و شبکهٔ نصب بسته). تا اجرای موفق همه، Phase 01 «تکمیل‌شده» نیست. هر خروجی را با وضعیت PASS/FAIL در `docs/reports/PHASE-01-REPORT.md` ثبت کنید.
+> **وضعیت 2026-12-12:** همهٔ بندها در CI (Run 48943646778 روی `cb0070a`) یا محلی اجرا شده‌اند؛ نتایج و وضعیت PASS/FAIL/BLOCKED هر بند در `docs/reports/PHASE-01-REPORT.md` §0. باقی‌مانده: **FAIL** ایمیج MinIO (P-19) و Redis 8.4 EOL (P-20) — تصمیم مالک. بند 3 (compose) با `bash deploy/scripts/compose-smoke.sh` و job `compose-smoke` اجرا می‌شود (MinIO کنار گذاشته شده). بند 6 (قطع Redis/DB) در همان اسکریپت است؛ بند «توقف worker» با `tests/integration/test_outbox_recovery.py`.
 
 ## 0. پیش‌نیاز
 Docker (با Compose v2)، Python 3.13، دسترسی به PyPI و GitHub. `cp .env.example .env`.
@@ -54,9 +54,9 @@ docker compose ... start redis ; docker compose ... stop db ; curl -i .../ready
 ## 7. CI و گیت امنیتی
 اجرای `ci.yml` روی GitHub (چهار job)؛ `gitleaks` با `--redact` و `pip-audit`. تأیید اینکه هیچ راز در لاگ چاپ نمی‌شود.
 
-## 8. مواردی که احتمال خطا دارند (کد بدون اجرا نوشته شده)
-- migration `0002` دست‌نویس است (ساخته‌نشده با `makemigrations`).
-- `drf-spectacular`: نام کامپوننت `ErrorResponse`، `extend_schema_field` روی `TomanField`، هشدارهای schema.
-- `CursorPagination` با `ordering=-created_at` روی مدل‌های واقعی؛ استخراج `next_cursor` از لینک.
-- `celery.contrib.testing.worker.start_worker` با Redis واقعی.
-- healthcheck `worker` و `mc`/curl در ایمیج MinIO.
+## 8. ریسک‌های اولیه — وضعیت پس از اجرای واقعی
+- migration `0002` دست‌نویس: **رفع** (`makemigrations --check` = No changes detected، CI PG 17.12).
+- `drf-spectacular` (`ErrorResponse`، `TomanField`): **رفع** (`spectacular --validate` و `--fail-on-warn` PASS).
+- `CursorPagination`، `start_worker` با Redis واقعی: **رفع** (تست‌های api/integration در CI PASS).
+- healthcheck `worker`: **رفع** (healthy در compose-smoke)؛ healthcheck/ایمیج MinIO: **باز** (P-19).
+- باز: P-18 (پیام سمی)، P-20 (Redis EOL)، P-21 (Actions/gitleaks).

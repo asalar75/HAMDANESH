@@ -8,7 +8,12 @@
 - `backend/`: اسکلت Django 5.2 LTS (`config/settings/{base,dev,test,prod}`)، `apps/common` (مدل پایه UUIDv4، `IdempotencyKey`، `OutboxEvent`، سرویس‌های idempotency/outbox، middleware `X-Request-ID`، قالب خطا، صفحه‌بندی cursor، `health/live|ready`، OpenAPI با drf-spectacular، فیلد مبلغ `TomanField`/`TomanAmountField` با قاعدهٔ `_toman`)، Celery (worker/beat، تسک outbox)، migrationهای `0001_extensions` و `0002`.
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
-- `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 PENDING VERIFICATION)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+- `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+### Added/Fixed — Phase 01 (تکمیل اعتبارسنجی محیط، 2026-12-12)
+- تست‌های بازیابی Outbox با worker واقعی (SIGKILL، lease، reclaim، worker قدیمی)؛ lockfileهای hash‌دار `backend/requirements/{prod,dev}.lock`؛ CI و Dockerfile از lock نصب می‌کنند؛ job `compose-smoke` و `deploy/scripts/compose-smoke.sh`؛ مرحلهٔ rollback مهاجرت در CI.
+- رفع: `celery beat` در Compose به‌خاطر `PermissionError` روی `/app` بالا نمی‌آمد (schedule به `/tmp`)؛ خطاهای mypy 2.4 در تست جدید.
+- یافته‌های باز (نیازمند تصمیم مالک): P-18..P-22 در `docs/DECISIONS.md`.
+
 ### Fixed — Phase 01 — 2026-12-11
 - تست `test_request_that_lost_its_lease_*` (اتصال مستقل برای شبیه‌سازی take-over)؛ علت شکست CI Run 44804333366 خطای طراحی تست بود نه سرویس. جزئیات: `docs/reports/PHASE-01-REPORT.md` §0.
 

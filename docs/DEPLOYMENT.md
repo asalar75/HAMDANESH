@@ -120,3 +120,7 @@ deploy/
 ## 13. آنچه عمداً در Phase 00 انجام نشده
 
 ایجاد سرور/دیتابیس/باکت، ثبت دامنه، اتصال سرویس پولی/خارجی، قرار دادن راز یا فایل `.env` واقعی.
+
+## Phase 01 — Smoke test واقعی Compose (2026-12-12)
+`bash deploy/scripts/compose-smoke.sh` (نیازمند Docker Engine + Compose v2 و دسترسی به registry): build، `up --wait`، migrate exit 0، health سرویس‌ها، endpointهای live/ready/schema، قطع و بازیابی واقعی Redis و DB، بررسی لاگ (traceback/راز)، `down` بدون حذف volume. در CI به‌صورت job `compose-smoke` اجرا می‌شود. MinIO عمداً شروع نمی‌شود (تگ پین‌شده pull نمی‌شود؛ P-19). Celery beat فایل schedule را در `/tmp` می‌نویسد چون `/app` برای کاربر غیر root قابل‌نوشتن نیست (باگی که اجرای واقعی نشان داد). ایمیج از `requirements/prod.lock` (با hash) ساخته می‌شود.
+
