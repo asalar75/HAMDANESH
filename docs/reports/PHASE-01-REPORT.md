@@ -9,7 +9,7 @@
 | `a62c47b` | فایل دستور مالک `docs/prompts/PHASE-01-FINAL-DOCUMENTATION-CONSISTENCY-AUDIT.md` | Run 48991318879 — `success` (روی خود این commit اجرا شد) |
 | `1a99959` | ممیزی نهایی سازگاری مستندات (اصلاح عبارت‌های کهنهٔ وضعیت) | Run 48991561795 — `success`؛ lint/test/docker/security/compose-smoke همه `success` (روی خود این commit اجرا شد) |
 | `b472533` | فایل دستور مالک `docs/prompts/PHASE-01-RESIDUAL-DOCUMENTATION-CLEANUP.md` | Run 48991909804 — `success`؛ هر پنج job `success` (روی خود این commit اجرا شد) |
-| commit پاک‌سازی باقی‌ماندهٔ مستندات (بعد از `b472533`) | اصلاح تناقض‌های باقی‌مانده در README/NEXT/Checklist/DECISIONS/DATABASE و این جدول | نتیجهٔ CI آن پس از اتمام در گزارش نهایی چت اعلام می‌شود؛ اینجا ادعا نشده است |
+| `cffbaf8` | پاک‌سازی باقی‌ماندهٔ سازگاری مستندات (README/NEXT/چک‌لیست QA/DECISIONS/DATABASE/گزارش) | Run 48995776741 — `success`؛ هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ روی خود این commit اجرا شد (فقط‌مستندات؛ مبنای معیارهای پذیرش اپلیکیشن نیست) |
 
 محدودیت‌های شفاف: شواهد Docker/PostgreSQL 17.12/Redis 8.2.13 از CI است (sandbox محلی به Docker Hub دسترسی ندارد)؛ اجراهای محلی روی PostgreSQL 16.15 و Redis 7.0.15 بوده‌اند.
 
