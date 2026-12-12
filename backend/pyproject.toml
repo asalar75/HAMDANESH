@@ -7,8 +7,8 @@ name = "hamdanesh-backend"
 version = "0.1.0"
 description = "HamDanesh backend (Modular Monolith) — Phase 01 foundation"
 requires-python = ">=3.13,<3.14"
-# Version policy: see docs/DECISIONS.md (V-xx). Exact pins/lockfile: PENDING VERIFICATION
-# (PyPI was not reachable when this file was written; generate a lock on a networked machine).
+# Version policy: see docs/DECISIONS.md (V-xx). Ranges live here; exact, hash-pinned versions live
+# in requirements/{prod,dev}.lock (CI and the Docker image install from those).
 dependencies = [
   "Django~=5.2.19",              # 5.2 LTS (supported to 2028-04-30; endoflife.date, 2026-11-19)
   "djangorestframework>=3.16,<4",

@@ -16,7 +16,7 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.13"
-  GITLEAKS_VERSION: "8.28.0"   # PENDING VERIFICATION (V-04)
+  GITLEAKS_VERSION: "8.28.0"   # V-04: works in CI; newer release exists (see DECISIONS V-04)
 
 jobs:
   lint:
@@ -25,8 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/pyproject.toml}
-      - run: pip install ".[dev]"
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements/dev.lock}
+      - run: pip install --require-hashes -r requirements/dev.lock
       - name: ruff lint
         run: ruff check .
       - name: ruff format check
@@ -58,8 +58,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/pyproject.toml}
-      - run: pip install ".[dev]"
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements/dev.lock}
+      - run: pip install --require-hashes -r requirements/dev.lock
       - name: migrations are in sync with models
         run: python manage.py makemigrations --check --dry-run
       - name: apply migrations on a clean database
@@ -78,8 +78,9 @@ jobs:
         with: {python-version: "${{ env.PYTHON_VERSION }}"}
       - name: pip-audit (Python dependencies)
         run: |
-          pip install "./backend[dev]"
-          pip-audit --skip-editable
+          pip install --require-hashes -r backend/requirements/dev.lock
+          # audits exactly the locked project dependencies (runtime + dev), nothing else
+          pip-audit --require-hashes --disable-pip -r backend/requirements/dev.lock
       - name: gitleaks (redacted output; secrets are never printed)
         run: |
           curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
@@ -96,3 +97,10 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --env-file .env -f deploy/compose/compose.dev.yml config --quiet
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: compose up, health, endpoints, logs, controlled down
+        run: bash deploy/scripts/compose-smoke.sh
