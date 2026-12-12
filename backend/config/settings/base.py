@@ -150,4 +150,4 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
 }
 
-# No object-storage setting in Phase 01 (P-19): the S3-compatible storage contract belongs to a later phase.
+# No object-storage setting in Phase 01 (P-19); the S3-compatible contract is a later phase.
