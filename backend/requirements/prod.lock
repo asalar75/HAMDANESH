@@ -1,9 +1,7 @@
 # Hash-pinned lock for backend/pyproject.toml (prod). Generated, do not edit by hand.
-# Regenerate (Python 3.13, linux):
-#   uv pip compile pyproject.toml --python-version 3.13 --python-platform linux \
-#       --generate-hashes --no-header --no-annotate -o requirements/prod.lock
+# Regenerate (from backend/):  bash requirements/compile.sh [--clean]   (uv pinned in requirements/uv.txt)
 # Install:  pip install --require-hashes -r requirements/prod.lock
-# Generated: 2026-12-12 with uv 0.11.32 (a dev-time tool only; the file is plain pip format).
+# Generated with: uv 0.11.32 (x86_64-unknown-linux-gnu)
 amqp==5.4.2 \
     --hash=sha256:9362660c4a31150cf18e78cae2ce8aa1e929fc6c6739e69f6dd5dbea9c3edc82 \
     --hash=sha256:e6e756b15c89c86818b48a4947a424706238afbf67d457428d3269bc4590db9e

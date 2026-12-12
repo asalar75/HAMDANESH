@@ -178,3 +178,146 @@ def test_stale_worker_resuming_after_reclaim_cannot_overwrite_the_new_owner(work
     assert final.published_at == after_new_owner.published_at  # not overwritten
     # At-least-once is the documented contract: both handlers ran, so consumers must be idempotent.
     assert effects == [event.pk]
+
+
+# --------------------------------------------------------------------------------------------
+# P-18: OUTBOX_MAX_ATTEMPTS also bounds worker crashes (poison message), no silent deletion.
+# --------------------------------------------------------------------------------------------
+CAP = 3
+ZERO = {"published": 0, "retried": 0, "failed": 0, "lost": 0}
+
+
+def _expired_processing(event_id, *, attempts, last_error=""):
+    OutboxEvent.objects.filter(pk=event_id).update(
+        status="processing",
+        attempts=attempts,
+        last_error=last_error,
+        locked_until=timezone.now() - timedelta(seconds=1),
+    )
+
+
+def _snapshot(event_id):
+    row = OutboxEvent.objects.get(pk=event_id)
+    return (row.status, row.attempts, row.last_error, row.locked_until, row.published_at)
+
+
+@override_settings(OUTBOX_MAX_ATTEMPTS=CAP)
+def test_worker_crashing_on_every_claim_ends_failed_at_the_cap_and_is_never_redelivered(workers):
+    event = _record_event()
+    for attempt in range(1, CAP + 1):
+        worker = _start_worker()
+        workers.append(worker)
+        _wait_claimed(worker)
+        worker.send_signal(signal.SIGKILL)  # the worker dies on every single claim
+        worker.wait(timeout=TIMEOUT)
+        row = OutboxEvent.objects.get(pk=event.pk)
+        assert (row.status, row.attempts) == ("processing", attempt)
+        _expire_lease(event.pk)
+
+    delivered: list[uuid.UUID] = []
+    outbox.register_handler("recovery.test", lambda e: delivered.append(e.pk))
+    assert outbox.publish_pending() == {**ZERO, "failed": 1}  # moved to failed, not delivered
+    assert _snapshot(event.pk) == ("failed", CAP, outbox.CRASH_CAP_MARKER, None, None)
+    assert delivered == []
+
+    before = _snapshot(event.pk)
+    assert outbox.publish_pending() == ZERO  # a failed event is never claimed again
+    assert _snapshot(event.pk) == before and delivered == []
+
+
+@pytest.mark.parametrize(
+    ("attempts", "expect_status", "expect_attempts", "delivered"),
+    [
+        (CAP - 1, "published", CAP, 1),  # last allowed attempt still gets its delivery
+        (CAP, "failed", CAP, 0),  # exactly at the cap: no further delivery
+        (CAP + 1, "failed", CAP + 1, 0),  # beyond the cap (e.g. cap lowered later): failed too
+    ],
+)
+@override_settings(OUTBOX_MAX_ATTEMPTS=CAP)
+def test_cap_boundary_is_exact(attempts, expect_status, expect_attempts, delivered):
+    event = _record_event()
+    _expired_processing(event.pk, attempts=attempts)
+    calls: list[uuid.UUID] = []
+    outbox.register_handler("recovery.test", lambda e: calls.append(e.pk))
+    outbox.publish_pending()
+    row = OutboxEvent.objects.get(pk=event.pk)
+    assert (row.status, row.attempts, len(calls)) == (expect_status, expect_attempts, delivered)
+
+
+@override_settings(OUTBOX_MAX_ATTEMPTS=CAP)
+def test_previous_error_is_kept_and_the_failure_reason_is_recorded():
+    event = _record_event()
+    _expired_processing(event.pk, attempts=CAP, last_error="ValueError")
+    outbox.publish_pending()
+    row = OutboxEvent.objects.get(pk=event.pk)
+    assert row.status == "failed" and row.attempts == CAP
+    assert row.last_error == f"ValueError; {outbox.CRASH_CAP_MARKER}"
+
+    long_event = _record_event()
+    _expired_processing(long_event.pk, attempts=CAP, last_error="E" * 200)
+    outbox.publish_pending()
+    assert len(OutboxEvent.objects.get(pk=long_event.pk).last_error) <= 200  # fits the column
+
+
+@override_settings(OUTBOX_MAX_ATTEMPTS=CAP)
+def test_concurrent_workers_fail_each_exhausted_event_exactly_once():
+    import threading
+
+    from django.db import close_old_connections
+
+    ids = [_record_event().pk for _ in range(6)]
+    for event_id in ids:
+        _expired_processing(event_id, attempts=CAP)
+    delivered: list[uuid.UUID] = []
+    outbox.register_handler("recovery.test", lambda e: delivered.append(e.pk))
+    barrier = threading.Barrier(4)
+    totals: list[dict[str, int]] = []
+    guard = threading.Lock()
+
+    def worker():
+        close_old_connections()
+        try:
+            barrier.wait(timeout=TIMEOUT)
+            while True:
+                counters = outbox.publish_pending(batch_size=2)
+                with guard:
+                    totals.append(counters)
+                if not any(counters.values()):
+                    break
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=TIMEOUT)
+
+    assert sum(c["failed"] for c in totals) == 6  # no event failed twice, none skipped
+    assert delivered == []
+    rows = OutboxEvent.objects.filter(pk__in=ids)
+    assert {r.status for r in rows} == {"failed"}
+    assert {r.last_error for r in rows} == {outbox.CRASH_CAP_MARKER}  # not appended twice
+
+
+@override_settings(OUTBOX_MAX_ATTEMPTS=CAP)
+def test_stale_worker_cannot_resurrect_an_event_that_the_cap_already_failed(workers):
+    event = _record_event()
+    OutboxEvent.objects.filter(pk=event.pk).update(attempts=CAP - 1)  # one attempt left
+    stale = _start_worker()
+    workers.append(stale)
+    _wait_claimed(stale)  # takes the last allowed attempt (attempts == CAP) and gets stuck
+    _expire_lease(event.pk)
+
+    delivered: list[uuid.UUID] = []
+    outbox.register_handler("recovery.test", lambda e: delivered.append(e.pk))
+    assert outbox.publish_pending() == {**ZERO, "failed": 1}
+    failed = _snapshot(event.pk)
+    assert failed[:2] == ("failed", CAP) and delivered == []
+
+    assert stale.stdin is not None
+    stale.stdin.write("release\n")  # the stale worker finishes "successfully" too late
+    stale.stdin.flush()
+    assert json.loads(_read_line(stale)) == {**ZERO, "lost": 1}
+    stale.wait(timeout=TIMEOUT)
+    assert _snapshot(event.pk) == failed  # still failed, never published

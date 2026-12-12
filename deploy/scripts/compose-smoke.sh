@@ -17,10 +17,7 @@ trap on_exit EXIT
 docker version --format 'docker {{.Server.Version}}'; docker compose version
 dc config --quiet && echo "compose config: OK"
 
-# MinIO is intentionally NOT started here: the pinned image tag is not pullable from the registry
-# (upstream stopped publishing images). Open owner decision: docs/DECISIONS.md V-04 / P-15.
 SERVICES="db redis migrate backend worker beat"
-echo "minio: NOT VERIFIED (image not pullable; owner decision pending)"
 # shellcheck disable=SC2086
 dc up --build -d --wait --wait-timeout 300 $SERVICES
 dc ps -a
@@ -46,7 +43,7 @@ curl -fsS "$base/schema/" | head -n 3
 # Logs: no Python tracebacks, no secret values (the fake dev values are checked as canaries).
 logs=$(dc logs --no-color 2>&1)
 if grep -q "Traceback" <<<"$logs"; then echo "traceback found in logs"; exit 1; fi
-for v in DJANGO_SECRET_KEY POSTGRES_PASSWORD MINIO_ROOT_PASSWORD; do
+for v in DJANGO_SECRET_KEY POSTGRES_PASSWORD; do
   val=$(grep -E "^$v=" .env | cut -d= -f2-)
   if grep -qF -- "$val" <<<"$logs"; then echo "secret value of $v leaked into logs"; exit 1; fi
 done

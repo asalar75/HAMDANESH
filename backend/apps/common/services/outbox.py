@@ -4,7 +4,10 @@
   business change committed;
 * ``publish_pending`` claims due rows with ``SELECT ... FOR UPDATE SKIP LOCKED`` and a lease, so
   concurrent workers never process the same row at once and crashed workers' rows are reclaimed;
-* failures retry with exponential backoff up to ``OUTBOX_MAX_ATTEMPTS``, then ``failed``.
+* failures retry with exponential backoff up to ``OUTBOX_MAX_ATTEMPTS``, then ``failed``;
+* the cap also covers worker crashes (P-18): an event whose lease expired after the last allowed
+  attempt is moved to ``failed`` by the next claim, atomically and never delivered again, with
+  ``attempts`` and the previous error kept for operators (nothing is silently dropped).
 """
 
 import logging
@@ -57,8 +60,19 @@ def _backoff(attempts: int) -> timedelta:
     return timedelta(seconds=backoff_seconds(attempts, settings.OUTBOX_BACKOFF_BASE_SECONDS))
 
 
-def _claim(batch_size: int) -> list[OutboxEvent]:
+CRASH_CAP_MARKER = "lease_expired_max_attempts"
+
+
+def _exhausted_error(previous: str) -> str:
+    """Keep the previous error (if any) and record why the event was failed (<= 200 chars)."""
+    return f"{previous[:150]}; {CRASH_CAP_MARKER}" if previous else CRASH_CAP_MARKER
+
+
+def _claim(batch_size: int) -> tuple[list[OutboxEvent], int]:
+    """Claim due events. Returns (claimed events, number moved to ``failed`` by the attempt cap)."""
     now = timezone.now()
+    claimed: list[OutboxEvent] = []
+    exhausted = 0
     with transaction.atomic():
         due = list(
             OutboxEvent.objects.select_for_update(skip_locked=True)
@@ -70,11 +84,27 @@ def _claim(batch_size: int) -> list[OutboxEvent]:
             .order_by("created_at")[:batch_size]
         )
         for event in due:
+            if event.attempts >= settings.OUTBOX_MAX_ATTEMPTS:
+                # Reclaimed after the last allowed attempt never finished (worker crash/lease
+                # loss): poison message. The row is locked (FOR UPDATE), so this transition is
+                # atomic and a stale worker's final write no longer matches ``processing``.
+                event.status = OutboxEvent.Status.FAILED
+                event.locked_until = None
+                event.last_error = _exhausted_error(event.last_error)
+                event.save(update_fields=["status", "locked_until", "last_error"])
+                exhausted += 1
+                logger.error(
+                    "outbox event %s moved to failed: %s attempts used, lease expired",
+                    event.pk,
+                    event.attempts,
+                )
+                continue
             event.status = OutboxEvent.Status.PROCESSING
             event.attempts += 1
             event.locked_until = now + timedelta(seconds=settings.OUTBOX_LEASE_SECONDS)
             event.save(update_fields=["status", "attempts", "locked_until"])
-    return due
+            claimed.append(event)
+    return claimed, exhausted
 
 
 def _dispatch(event: OutboxEvent) -> None:
@@ -95,7 +125,9 @@ def _owned(event: OutboxEvent):
 def publish_pending(batch_size: int | None = None) -> dict[str, int]:
     """Process one batch. Returns counters (published, retried, failed, lost)."""
     counters = {"published": 0, "retried": 0, "failed": 0, "lost": 0}
-    for event in _claim(batch_size or settings.OUTBOX_BATCH_SIZE):
+    events, exhausted = _claim(batch_size or settings.OUTBOX_BATCH_SIZE)
+    counters["failed"] += exhausted
+    for event in events:
         try:
             _dispatch(event)
         except Exception as exc:  # any handler error must be retried/recorded

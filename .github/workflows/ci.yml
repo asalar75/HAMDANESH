@@ -1,5 +1,5 @@
-# CI (P-13). Executed on GitHub (see docs/reports/PHASE-01-REPORT.md). Action versions are major
-# tags (v4/v5; newer majors exist, upgrade proposal P-21); SHA pinning is part of that proposal.
+# CI (P-13). Executed on GitHub (see docs/reports/PHASE-01-REPORT.md). P-21 (approved): Actions are
+# pinned to full commit SHAs of the verified releases (comment = tag); gitleaks to version + sha256.
 name: ci
 
 on:
@@ -16,15 +16,17 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.13"
-  GITLEAKS_VERSION: "8.28.0"   # V-04: works in CI; newer release exists (see DECISIONS V-04)
+  GITLEAKS_VERSION: "8.30.1"   # P-21 (approved); sha256 below is the linux_x64 tarball, equal to the official checksums file
+  GITLEAKS_LINUX_X64_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     defaults: {run: {working-directory: backend}}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements/dev.lock}
       - run: pip install --require-hashes -r requirements/dev.lock
       - name: ruff lint
@@ -47,7 +49,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U hamdanesh" --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
-        image: redis:8.4-alpine
+        image: redis:8.2.13-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
@@ -56,8 +58,9 @@ jobs:
       DATABASE_URL: postgres://hamdanesh:ci-only-password@localhost:5432/hamdanesh
       REDIS_URL: redis://localhost:6379/1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements/dev.lock}
       - run: pip install --require-hashes -r requirements/dev.lock
       - name: migrations are in sync with models
@@ -76,9 +79,9 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}   # gitleaks scans history
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}   # gitleaks scans history; no token left in .git
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: "${{ env.PYTHON_VERSION }}"}
       - name: pip-audit (Python dependencies)
         run: |
@@ -88,13 +91,15 @@ jobs:
       - name: gitleaks (redacted output; secrets are never printed)
         run: |
           curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_LINUX_X64_SHA256}  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
           ./gitleaks detect --source . --redact --no-banner --exit-code 1
 
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
       - name: build backend image
         run: docker build -f deploy/docker/Dockerfile.backend -t hamdanesh-backend:ci backend
       - name: compose file is valid
@@ -105,6 +110,7 @@ jobs:
   compose-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
       - name: compose up, health, endpoints, logs, controlled down
         run: bash deploy/scripts/compose-smoke.sh

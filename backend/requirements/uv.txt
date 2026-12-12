@@ -1,0 +1,3 @@
+# Lockfile generator (dev-time tool only; never installed in the Docker image or CI runtime). P-22.
+# Install into a throw-away virtualenv, see compile.sh.
+uv==0.11.32

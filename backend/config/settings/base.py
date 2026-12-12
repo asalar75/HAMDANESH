@@ -150,5 +150,4 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
 }
 
-# Object storage (S3-compatible). Only configuration; nothing uses it in Phase 01.
-S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "")
+# No object-storage setting in Phase 01 (P-19): the S3-compatible storage contract belongs to a later phase.
