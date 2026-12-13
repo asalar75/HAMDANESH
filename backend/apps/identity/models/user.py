@@ -45,5 +45,9 @@ class User(BaseModel):
             models.Index(fields=["created_at"], name="ix_identity_user_created"),
         ]
 
+    # DRF's IsAuthenticated looks at these (django.contrib.auth is not installed).
+    is_authenticated = True
+    is_anonymous = False
+
     def __repr__(self) -> str:  # never expose the phone number in logs/tracebacks
         return f"<User {self.id}>"

@@ -44,3 +44,19 @@ if OTP_DELIVERY_BACKEND != "disabled":
         "OTP_DELIVERY_BACKEND must be 'disabled' in production until OQ-SMS is decided."
     )
 OTP_FAKE_DELIVERY_ALLOWED = False
+
+# JWT signing key (P-06): dedicated, strong, distinct from the other secrets; fail-closed.
+import re as _re  # noqa: E402
+
+from django.core.exceptions import ImproperlyConfigured as _Improper  # noqa: E402
+
+JWT_SIGNING_KEY = env("JWT_SIGNING_KEY")
+if len(JWT_SIGNING_KEY) < 32:
+    raise _Improper("JWT_SIGNING_KEY must be at least 32 characters in production.")
+if JWT_SIGNING_KEY in {SECRET_KEY, OTP_HMAC_KEY}:
+    raise _Improper("JWT_SIGNING_KEY must differ from DJANGO_SECRET_KEY and OTP_HMAC_KEY.")
+if not _re.fullmatch(r"[A-Za-z0-9_-]{1,32}", JWT_KEY_ID):  # noqa: F405
+    raise _Improper("JWT_KEY_ID must match [A-Za-z0-9_-]{1,32}.")
+for _kid, _key in JWT_PREVIOUS_KEYS.items():  # noqa: F405
+    if len(_key) < 32 or not _re.fullmatch(r"[A-Za-z0-9_-]{1,32}", _kid) or _kid == JWT_KEY_ID:  # noqa: F405
+        raise _Improper("JWT_PREVIOUS_KEYS entries need a distinct valid kid and a >=32-char key.")

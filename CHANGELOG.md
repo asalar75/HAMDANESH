@@ -9,7 +9,10 @@
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
-### Added — Phase 02 گام اول: M2.1/M2.2 (شاخهٔ `hamdanesh-phase-02`، PR باز؛ COMPLETE نیست)
+### Added — Phase 02 گام دوم: M2.3 نشست و توکن (شاخهٔ `hamdanesh-phase-02-m2.3`، PR باز؛ COMPLETE نیست)
+- `identity_sessions` و `identity_refresh_token_history` (افزودهٔ M2.3)؛ access JWT (HS256 allowlist، `kid`، کلید جدا از `SECRET_KEY`)، refresh opaque با فقط hash، rotation اتمیک با قفل ردیف و تشخیص replay هر نسل؛ `POST /auth/otp/verify`، `/auth/token/refresh`، `/auth/logout`، `GET /auth/sessions`، `DELETE /auth/sessions/{id}`؛ وابستگی جدید PyJWT. env جدید production: `JWT_SIGNING_KEY`. جزئیات: `docs/reports/PHASE-02-M2.3-REPORT.md`.
+
+### Added — Phase 02 گام اول: M2.1/M2.2 (ادغام‌شده در PR #5؛ شاخهٔ `hamdanesh-phase-02`؛ COMPLETE نیست)
 - `apps/identity` (جدول‌های `identity_users` و `identity_otp_challenges`)، سرویس OTP (HMAC، مصرف یک‌بار، سقف تلاش، قفل ردیف)، rate limit Redis، Adapter تحویل Fake (dev/test؛ در production فقط `disabled`)، `POST /api/v1/auth/otp/request`. بدون session/refresh (گیت P-06)، بدون SMS واقعی (OQ-SMS). جزئیات: `docs/reports/PHASE-02-REPORT.md`.
 
 ### Status — Phase 01 MERGED into main (2026-12-13)

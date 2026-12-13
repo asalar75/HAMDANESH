@@ -152,6 +152,16 @@ CHECK: `status IN (...)`. ایندکس: `(status)`, `(created_at)`. شمارهٔ
 | revoked_at | timestamptz NULL | |
 | revoke_reason | varchar(32) NULL | |
 ایندکس: `(user_id) WHERE revoked_at IS NULL`, `(expires_at)`.
+**پیاده‌سازی M2.3 (P-06):** `refresh_token_hash` = SHA-256 توکن opaque جاری (هرگز خود توکن)؛ `device_id` فعلاً بدون FK (جدول `identity_devices` پیاده نشده)؛ `expires_at` طول عمر مطلق نشست است و چرخش آن را تمدید نمی‌کند؛ `revoke_reason` مقادیر: `logout`، `revoked_by_user`، `refresh_reuse`، `account_restricted`. چون `previous_refresh_hash` فقط یک نسل قبل را نگه می‌دارد و replay توکن‌های قدیمی‌تر را تشخیص نمی‌دهد، جدول زیر افزوده شد.
+
+### identity_refresh_token_history (افزودهٔ M2.3؛ تحلیل P-06)
+| فیلد | نوع | توضیح |
+|---|---|---|
+| id | uuid PK | |
+| session_id | uuid NN FK identity_sessions (ON DELETE CASCADE) | |
+| token_hash | char(64) NN UQ | SHA-256 توکن مصرف‌شده (هرگز توکن خام) |
+| consumed_at | timestamptz NN | |
+ایندکس: `(session_id)`. هر rotation یک ردیف می‌افزاید؛ ارائهٔ توکنی که جاری نیست ولی در این جدول است = replay ⇒ ابطال نشست (`revoke_reason='refresh_reuse'`). پاک‌سازی ردیف‌ها همراه حذف نشست‌های منقضی در کار نگهداری آینده است.
 
 ### identity_devices
 | فیلد | نوع | توضیح |

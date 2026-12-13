@@ -25,3 +25,61 @@ class OtpChallengeSerializer(serializers.Serializer):
 
 class OtpRequestResponseSerializer(serializers.Serializer):
     data = OtpChallengeSerializer()
+
+
+class DeviceSerializer(serializers.Serializer):
+    platform = serializers.ChoiceField(choices=["android", "ios"])
+    name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+
+
+class OtpVerifySerializer(serializers.Serializer):
+    challenge_id = serializers.UUIDField()
+    code = serializers.RegexField(r"^\d{6}$", help_text="کد ۶ رقمی.")
+    # Accepted for contract compatibility; identity_devices is not implemented yet (ignored).
+    device = DeviceSerializer(required=False)
+
+
+class VerifiedUserSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    is_new = serializers.BooleanField()
+    roles = serializers.ListField(
+        child=serializers.CharField(), help_text="خالی تا پیاده‌سازی RBAC (M2.4)."
+    )
+
+
+class LoginTokensSerializer(serializers.Serializer):
+    access_token = serializers.CharField()
+    refresh_token = serializers.CharField()
+    expires_in = serializers.IntegerField(help_text="ثانیه تا انقضای access token.")
+    user = VerifiedUserSerializer()
+
+
+class LoginResponseSerializer(serializers.Serializer):
+    data = LoginTokensSerializer()
+
+
+class RefreshRequestSerializer(serializers.Serializer):
+    refresh_token = serializers.CharField(max_length=256)
+
+
+class RefreshTokensSerializer(serializers.Serializer):
+    access_token = serializers.CharField()
+    refresh_token = serializers.CharField()
+    expires_in = serializers.IntegerField()
+
+
+class RefreshResponseSerializer(serializers.Serializer):
+    data = RefreshTokensSerializer()
+
+
+class SessionItemSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    created_at = serializers.DateTimeField()
+    last_used_at = serializers.DateTimeField()
+    expires_at = serializers.DateTimeField()
+    user_agent = serializers.CharField(allow_null=True)
+    is_current = serializers.BooleanField()
+
+
+class SessionListResponseSerializer(serializers.Serializer):
+    data = SessionItemSerializer(many=True)

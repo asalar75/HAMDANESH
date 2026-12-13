@@ -141,6 +141,22 @@ OTP_DELIVERY_BACKEND = os.environ.get("OTP_DELIVERY_BACKEND", "disabled")
 OTP_FAKE_DELIVERY_ALLOWED = False
 OTP_HMAC_KEY = ""  # set per environment (dev/test: fake value; prod: required, >= 32 chars)
 
+# --- Sessions / tokens (Phase 02, M2.3; P-06) -------------------------------------
+# Access token: short-lived JWT (15 min target per API.md/SECURITY.md). Refresh token: opaque.
+JWT_ALGORITHM = "HS256"  # explicit allowlist of exactly one algorithm; never read from tokens
+JWT_ISSUER = "hamdanesh"
+JWT_AUDIENCE = "hamdanesh-api"
+ACCESS_TOKEN_TTL_SECONDS = int(os.environ.get("ACCESS_TOKEN_TTL_SECONDS", "900"))
+# NOT an owner decision (the docs give no refresh lifetime): implementation default, absolute
+# session lifetime (rotation does not extend it); to be confirmed by the owner.
+REFRESH_TOKEN_TTL_SECONDS = int(os.environ.get("REFRESH_TOKEN_TTL_SECONDS", str(30 * 86400)))
+JWT_KEY_ID = os.environ.get("JWT_KEY_ID", "k1")
+JWT_SIGNING_KEY = ""  # dedicated key, independent of SECRET_KEY (dev/test: fake; prod: required)
+# Verify-only previous keys for rotation: "kid:key,kid2:key2" (env JWT_PREVIOUS_KEYS).
+JWT_PREVIOUS_KEYS: dict[str, str] = dict(
+    item.split(":", 1) for item in env_list("JWT_PREVIOUS_KEYS") if ":" in item
+)
+
 # --- Celery (P-04) ----------------------------------------------------------
 CELERY_BROKER_URL = REDIS_URL
 CELERY_TASK_SERIALIZER = "json"

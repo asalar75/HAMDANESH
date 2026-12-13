@@ -15,3 +15,4 @@ CELERY_RESULT_BACKEND = env("REDIS_URL")
 OTP_HMAC_KEY = "test-only-otp-hmac-key-not-a-secret-0123456789"
 OTP_DELIVERY_BACKEND = "fake"
 OTP_FAKE_DELIVERY_ALLOWED = True
+JWT_SIGNING_KEY = "test-only-jwt-signing-key-not-a-secret-0123456789"

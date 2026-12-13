@@ -13,6 +13,7 @@ PROD_OK = {
     "DJANGO_SECRET_KEY": "x" * 50,
     "DJANGO_ALLOWED_HOSTS": "example.test",
     "OTP_HMAC_KEY": "k" * 40,
+    "JWT_SIGNING_KEY": "j" * 40,
 }
 
 
@@ -121,5 +122,41 @@ def test_default_delivery_backend_in_base_settings_is_fail_closed():
     result = _run_code(
         "import config.settings.base as s; "
         "assert s.OTP_DELIVERY_BACKEND == 'disabled' and s.OTP_FAKE_DELIVERY_ALLOWED is False",
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_prod_requires_jwt_signing_key():
+    env = {k: v for k, v in PROD_OK.items() if k != "JWT_SIGNING_KEY"}
+    result = _import_prod(env)
+    assert result.returncode != 0 and "JWT_SIGNING_KEY" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "key", ["short", "x" * 50, "k" * 40], ids=["short", "same-as-secret-key", "same-as-otp-key"]
+)
+def test_prod_rejects_weak_or_shared_jwt_signing_key(key):
+    result = _import_prod({**PROD_OK, "JWT_SIGNING_KEY": key})
+    assert result.returncode != 0 and "JWT_SIGNING_KEY" in result.stderr
+
+
+def test_prod_rejects_invalid_jwt_key_id():
+    result = _import_prod({**PROD_OK, "JWT_KEY_ID": "bad kid!"})
+    assert result.returncode != 0 and "JWT_KEY_ID" in result.stderr
+
+
+@pytest.mark.parametrize("previous", ["old1:short", "k1:" + "p" * 40, "bad kid:" + "p" * 40])
+def test_prod_rejects_invalid_previous_jwt_keys(previous):
+    result = _import_prod({**PROD_OK, "JWT_PREVIOUS_KEYS": previous})
+    assert result.returncode != 0 and "JWT_PREVIOUS_KEYS" in result.stderr
+
+
+def test_prod_accepts_a_valid_key_rotation_setup():
+    ok = {**PROD_OK, "JWT_KEY_ID": "k2", "JWT_PREVIOUS_KEYS": "k1:" + "p" * 40}
+    result = _run_code(
+        "import config.settings.prod as s; "
+        "assert s.JWT_KEY_ID == 'k2' and list(s.JWT_PREVIOUS_KEYS) == ['k1']; "
+        "assert s.JWT_ALGORITHM == 'HS256'",
+        ok,
     )
     assert result.returncode == 0, result.stderr
