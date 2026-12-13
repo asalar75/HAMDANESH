@@ -13,7 +13,8 @@
 | `9f84c3d` | ثبت شواهد CI برای `cffbaf8` در گزارش | Run 48997929729 — `success` (فقط‌مستندات؛ روی خود این commit) |
 | `fbcdab3` | فایل دستور مالک `docs/prompts/PHASE-01-FINAL-REPORT-FACTUAL-AUDIT.md` | Run 48998796458 — `success` (فقط‌مستندات) |
 | `075c352` | ممیزی صحت گزارش (§3، شمار تست‌ها، تاریخچهٔ CI) | Run 49064239063 — `success`؛ هر پنج job (فقط‌مستندات) |
-| `0e34b2c` | فایل دستور مالک `docs/prompts/PHASE-01-COMPLETE-AND-OPEN-PR.md` | Run 49064492470 — در لحظهٔ نگارش `in_progress`؛ نتیجه در توضیحات PR/این گزارش پس از پایان ثبت می‌شود (نتیجه از پیش ادعا نمی‌شود) |
+| `0e34b2c` | فایل دستور مالک `docs/prompts/PHASE-01-COMPLETE-AND-OPEN-PR.md` | Run 49064492470 — `cancelled` (با push بعدی توسط concurrency لغو شد؛ نتیجهٔ موفقیت ادعا نمی‌شود) |
+| `9d875d2` | اعلام COMPLETE در گزارش/NEXT/README/CHANGELOG | Run 49064581155 — `success`؛ هر پنج job (فقط‌مستندات) |
 
 محدودیت‌های شفاف: شواهد Docker/PostgreSQL 17.12/Redis 8.2.13 از CI است (sandbox محلی به Docker Hub دسترسی ندارد)؛ اجراهای محلی روی PostgreSQL 16.15 و Redis 7.0.15 بوده‌اند.
 
