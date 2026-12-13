@@ -39,7 +39,7 @@ AC-01 در `docs/SRS.md` «بعد از N تلاش» می‌گوید ولی `docs
 - تست‌های جدید: 54 (کل 120 ← 174): unit (نرمال‌سازی شماره)، integration (سرویس OTP روی PostgreSQL/Redis واقعی: هش، انقضا، مصرف یک‌بار، سقف تلاش، همزمانی، rate limit، قفل تصاعدی، Redis قطع، disabled/Fake)، API (قرارداد، یکسانی پاسخ، 429/503، OpenAPI)، settings production (کلید اجباری، `fake` رد می‌شود).
 - **محلی** (PostgreSQL 16.15، Redis 7.0.15 — نه نسخه‌های CI): 174 passed؛ ruff check/format، mypy (77 فایل)، import-linter (5 kept / 0 broken)، `makemigrations --check`، `spectacular --fail-on-warn` موفق.
 - Mutation محلی (تست‌ها باید fail کنند): حذف قفل ردیف ⇒ 2 fail؛ عدم شمارش تلاش ⇒ 4 fail؛ عدم باطل‌سازی چالش قبلی ⇒ 1 fail؛ لو رفتن کد در log ⇒ 1 fail؛ جابه‌جایی بررسی delivery ⇒ 2 fail. **ثابت‌بودن زمان مقایسه (constant-time) با تست رفتاری قابل اثبات نیست؛ فقط با بازبینی کد (`hmac.compare_digest`).**
-- **CI (PostgreSQL 17.12 / Redis 8.2.13 / compose-smoke):** در بخش 7 پس از اجرای CI ثبت می‌شود.
+- **CI روی commit کد `dac391c`:** Run 49093736638 (`push`) — هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ test: PostgreSQL 17.12، **174 passed**؛ import-linter 5 kept / 0 broken؛ `makemigrations --check` «No changes detected»؛ compose-smoke (Compose با ایمیج ساخته‌شده از lock) موفق. جزئیات ریز compose-smoke (outage/healthcheck) برای این Run در این گزارش جداگانه بازبینی نشد؛ فقط نتیجهٔ job ثبت می‌شود.
 
 ## 6. گاتهای باز و ریسک‌ها
 - **P-06** پیش از M2.3 (و هرگونه session/refresh)؛ **P-01 / P-16** پیش از M2.7؛ **P-15** پیش از M2.8؛ **OQ-SMS** پیش از OTP واقعی. P-17 و همهٔ OQها باز؛ `docs/DECISIONS.md` تغییر نکرد.
@@ -49,4 +49,4 @@ AC-01 در `docs/SRS.md` «بعد از N تلاش» می‌گوید ولی `docs
 - ریسک: `OTP_RATE_*` تأییدنشده (بالا).
 
 ## 7. CI
-(پس از اجرا تکمیل می‌شود.)
+- مبنای اعتبارسنجی کد این گام: Run 49093736638 روی `dac391c` (بالا). کامیت‌های مستنداتی بعدی روی همین شاخه فقط‌مستندات‌اند و CI آن‌ها بازاعتبارسنجی کد نیست؛ نتیجهٔ آن‌ها در توضیحات PR ثبت می‌شود.
