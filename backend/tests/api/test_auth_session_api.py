@@ -104,7 +104,7 @@ def test_verify_validation_errors(body):
     assert response.status_code == 400 and response.json()["error"]["code"] == "validation_error"
 
 
-@pytest.mark.parametrize("status", ["suspended", "banned"])
+@pytest.mark.parametrize("status", ["suspended", "banned", "deactivated"])
 def test_verify_for_restricted_user_is_403_and_creates_no_session(status):
     User.objects.create(phone_e164="+989121234567", status=status)
     challenge = post("/otp/request", {"phone": "+989121234567"}).json()["data"]["challenge_id"]
@@ -145,9 +145,10 @@ def test_expired_access_token_is_401(settings):
     assert get("/sessions", expired).status_code == 401
 
 
-def test_restricted_user_with_valid_access_token_gets_403():
+@pytest.mark.parametrize("status", ["suspended", "banned", "deactivated"])
+def test_restricted_user_with_valid_access_token_gets_403(status):
     data = do_login()
-    User.objects.update(status="suspended")
+    User.objects.update(status=status)
     response = get("/sessions", data["access_token"])
     assert response.status_code == 403 and response.json()["error"]["code"] == "account_restricted"
 
@@ -173,9 +174,10 @@ def test_refresh_with_unknown_or_malformed_token_is_401_or_400():
     assert post("/token/refresh", {}).status_code == 400
 
 
-def test_refresh_for_restricted_user_is_403():
+@pytest.mark.parametrize("status", ["suspended", "banned", "deactivated"])
+def test_refresh_for_restricted_user_is_403(status):
     data = do_login()
-    User.objects.update(status="banned")
+    User.objects.update(status=status)
     response = post("/token/refresh", {"refresh_token": data["refresh_token"]})
     assert response.status_code == 403
 

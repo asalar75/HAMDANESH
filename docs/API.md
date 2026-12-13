@@ -36,7 +36,7 @@
 ### مجوزها (Authorization)
 1. **احراز نقش/مجوز RBAC** (مثلاً `documents.credential.review`) در لایهٔ permission هر view و دوباره در service.
 2. **مالکیت منبع** (object-level): کاربر فقط به منابع خود یا منابع مجاز دسترسی دارد (جلوگیری از IDOR).
-3. **وضعیت حساب**: `suspended/banned` ⇒ `403 account_restricted`.
+3. **وضعیت حساب**: `suspended/banned/deactivated` ⇒ `403 account_restricted` (مصوبهٔ مالک 2026-12-13، `docs/DECISIONS.md`). عمر مطلق نشست ۳۰ روز است و با refresh تمدید نمی‌شود.
 پاسخ برای منبع غیرمجاز: `404` (برای جلوگیری از افشای وجود) یا `403` طبق حساسیت.
 
 ## 4. قالب پاسخ

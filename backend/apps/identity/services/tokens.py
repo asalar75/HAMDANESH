@@ -11,7 +11,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import jwt
 from django.conf import settings
@@ -35,13 +35,19 @@ def _keys() -> dict[str, str]:
     return {settings.JWT_KEY_ID: settings.JWT_SIGNING_KEY, **settings.JWT_PREVIOUS_KEYS}
 
 
-def issue_access_token(*, user_id: uuid.UUID, session_id: uuid.UUID) -> tuple[str, int]:
+def issue_access_token(
+    *, user_id: uuid.UUID, session_id: uuid.UUID, not_after: datetime | None = None
+) -> tuple[str, int]:
+    """``not_after`` (the session's absolute expiry) caps the token so it never outlives it."""
     now = timezone.now()
+    exp = now + timedelta(seconds=settings.ACCESS_TOKEN_TTL_SECONDS)
+    if not_after is not None and not_after < exp:
+        exp = not_after
     payload = {
         "sub": str(user_id),
         "sid": str(session_id),
         "iat": now,
-        "exp": now + timedelta(seconds=settings.ACCESS_TOKEN_TTL_SECONDS),
+        "exp": exp,
         "iss": settings.JWT_ISSUER,
         "aud": settings.JWT_AUDIENCE,
         "jti": str(uuid.uuid4()),
@@ -52,7 +58,7 @@ def issue_access_token(*, user_id: uuid.UUID, session_id: uuid.UUID) -> tuple[st
         algorithm=settings.JWT_ALGORITHM,
         headers={"kid": settings.JWT_KEY_ID},
     )
-    return token, settings.ACCESS_TOKEN_TTL_SECONDS
+    return token, max(0, int((exp - now).total_seconds()))
 
 
 def decode_access_token(token: str) -> AccessClaims:

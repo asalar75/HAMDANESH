@@ -29,7 +29,8 @@ from apps.identity.models import RefreshTokenHistory, Session, User
 from . import tokens
 
 logger = logging.getLogger(__name__)
-RESTRICTED = (User.Status.SUSPENDED, User.Status.BANNED)
+# Owner decision on PR #6 (2026-12-13): deactivated is treated exactly like suspended/banned.
+RESTRICTED = (User.Status.SUSPENDED, User.Status.BANNED, User.Status.DEACTIVATED)
 
 
 class InvalidRefreshToken(Exception):
@@ -57,7 +58,9 @@ def _security_event(kind: str, *, session_id, user_id) -> None:
 
 
 def _issue(user: User, session: Session, refresh: str) -> TokenPair:
-    access, ttl = tokens.issue_access_token(user_id=user.id, session_id=session.id)
+    access, ttl = tokens.issue_access_token(
+        user_id=user.id, session_id=session.id, not_after=session.expires_at
+    )
     return TokenPair(access, refresh, ttl, session.id)
 
 
@@ -151,6 +154,10 @@ def authenticate_access_token(token: str) -> Authenticated:
     if session is None or session.revoked_at is not None or session.expires_at <= now:
         raise InvalidSession
     if session.user.status in RESTRICTED:
+        # Revoke the session as well (idempotent; only if still live), then refuse.
+        Session.objects.filter(id=session.id, revoked_at__isnull=True).update(
+            revoked_at=now, revoke_reason="account_restricted"
+        )
         raise AccountRestricted
     return Authenticated(session.user, session.id, claims.jti)
 

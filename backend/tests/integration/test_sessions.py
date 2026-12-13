@@ -150,7 +150,7 @@ def test_revoked_session_cannot_refresh(user):
         sessions.rotate_refresh_token(refresh_token=t1.refresh_token)
 
 
-@pytest.mark.parametrize("status", ["suspended", "banned"])
+@pytest.mark.parametrize("status", ["suspended", "banned", "deactivated"])
 def test_restricted_user_cannot_refresh_and_session_is_revoked(user, status):
     t1 = login(user)
     User.objects.filter(id=user.id).update(status=status)
@@ -159,20 +159,57 @@ def test_restricted_user_cannot_refresh_and_session_is_revoked(user, status):
     assert Session.objects.get().revoke_reason == "account_restricted"
 
 
-def test_deactivated_user_keeps_existing_behaviour_ambiguity_documented(user):
-    """API.md only defines suspended/banned as account_restricted; 'deactivated' is NOT guessed
-    here: it behaves like the OTP login path (allowed). Owner must define the meaning."""
-    t1 = login(user)
-    User.objects.filter(id=user.id).update(status="deactivated")
-    assert sessions.rotate_refresh_token(refresh_token=t1.refresh_token).refresh_token
-
-
 def test_session_lifetime_is_absolute_rotation_does_not_extend_it(user, settings):
     settings.REFRESH_TOKEN_TTL_SECONDS = 1000
     t1 = login(user)
     expires = Session.objects.get().expires_at
     sessions.rotate_refresh_token(refresh_token=t1.refresh_token)
     assert Session.objects.get().expires_at == expires
+
+
+def test_default_absolute_lifetime_is_30_days(user):
+    before = timezone.now()
+    login(user)
+    delta = Session.objects.get().expires_at - before
+    assert timedelta(days=30) <= delta <= timedelta(days=30, seconds=5)
+
+
+def test_rotation_after_absolute_deadline_is_refused_even_if_rotated_before(user):
+    t1 = login(user)
+    t2 = sessions.rotate_refresh_token(refresh_token=t1.refresh_token)
+    Session.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    with pytest.raises(sessions.InvalidRefreshToken):
+        sessions.rotate_refresh_token(refresh_token=t2.refresh_token)
+    with pytest.raises(sessions.InvalidSession):
+        sessions.authenticate_access_token(t2.access_token)
+
+
+def test_access_token_never_outlives_the_session_deadline(user, settings):
+    settings.REFRESH_TOKEN_TTL_SECONDS = 60
+    settings.ACCESS_TOKEN_TTL_SECONDS = 900
+    t1 = login(user)
+    assert t1.expires_in <= 60
+    t2 = sessions.rotate_refresh_token(refresh_token=t1.refresh_token)
+    assert t2.expires_in <= 60
+
+
+def test_deactivated_refresh_revokes_session_for_good(user):
+    t1 = login(user)
+    User.objects.filter(id=user.id).update(status="deactivated")
+    with pytest.raises(sessions.AccountRestricted):
+        sessions.rotate_refresh_token(refresh_token=t1.refresh_token)
+    User.objects.filter(id=user.id).update(status="active")  # reactivation must not resurrect it
+    with pytest.raises(sessions.InvalidRefreshToken):
+        sessions.rotate_refresh_token(refresh_token=t1.refresh_token)
+
+
+def test_deactivated_access_token_is_refused_and_session_revoked(user):
+    pair = login(user)
+    User.objects.filter(id=user.id).update(status="deactivated")
+    with pytest.raises(sessions.AccountRestricted):
+        sessions.authenticate_access_token(pair.access_token)
+    s = Session.objects.get()
+    assert s.revoked_at is not None and s.revoke_reason == "account_restricted"
 
 
 # ------------------------------------------------------------------ concurrency
@@ -243,7 +280,7 @@ def test_replay_revocation_also_kills_the_access_token(user):
         sessions.authenticate_access_token(pair.access_token)
 
 
-@pytest.mark.parametrize("status", ["suspended", "banned"])
+@pytest.mark.parametrize("status", ["suspended", "banned", "deactivated"])
 def test_restricted_user_access_token_is_refused(user, status):
     pair = login(user)
     User.objects.filter(id=user.id).update(status=status)
