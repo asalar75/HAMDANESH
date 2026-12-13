@@ -43,7 +43,8 @@
 - Run 49159814531 روی `ecc7572` (push؛ **اجرای قبلی، پیش از تصمیم مالک؛ شواهد نهایی نیست**): هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ test: PostgreSQL 17.12 با **259 passed**؛ gitleaks «no leaks found». 
 
 - Run 49162181149 (pull_request) و 49162174708 (push) روی `c9ee2a8e7dc5b9e1c7fbe8b2815a25a5cbb77a30` (کد/تست پس از تصمیم‌های M2.3-D1/D2): هر پنج job `success`، **270 passed** (PostgreSQL 17.12). **اجرای قبلی؛ آخرین شواهد نیست.**
-- **آخرین اعتبارسنجی CI:** Run **49162792204** (pull_request) و 49162785513 (push) روی HEAD **`eb120d692c8c8edfde191d6adcd701174c4eb4e8`**؛ هر پنج job (`security`، `docker`، `test`، `lint`، `compose-smoke`) `success`؛ job تست **270 passed**. کد از `c9ee2a8` تغییر نکرده؛ `eb120d6` فقط مستندات را همسو کرد، ولی این Run کامل CI است.
+- Run 49162792204 (pull_request) و 49162785513 (push) روی `eb120d692c8c8edfde191d6adcd701174c4eb4e8`: هر پنج job `success`، 270 passed. **اجرای قبلی؛ آخرین شواهد نیست.** (Run 49163225585/49163219207 روی `2e6a692` هم موفق بود؛ مستنداتی.)
+- **آخرین اعتبارسنجی CI (HEAD `0fad33b60bdd06c48dbb56e41e2732eb1181bc06`):** Run **49163422853** (pull_request) و 49163417397 (push)؛ هر پنج job (`lint`، `compose-smoke`، `test`، `security`، `docker`) `success`؛ job تست: `collected 270 items`، **270 passed, 1 warning** (هشدار `InsecureKeyLengthWarning` از PyJWT در تست الگوریتم HS512 با کلید تست ۴۹ بایتی؛ عمداً در تست «الگوریتم‌های غیر allowlist» و بی‌اثر بر production). کد از `c9ee2a8` تغییر نکرده.
 - کامیت‌های بعدی (در صورت وجود) فقط مستنداتی‌اند و Run آن‌ها بازاعتبارسنجی کد نیست؛ در توضیح PR و کامنت‌های آن SHA/Run همان کامیت گزارش می‌شود. وضعیت PR #6: باز، ادغام‌نشده؛ Phase 02 COMPLETE نیست.
 
 ## ضمیمه — اصلاح پس از کامنت مالک (2026-12-13)
