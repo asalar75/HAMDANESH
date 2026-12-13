@@ -26,7 +26,7 @@
 - تست‌های جدید: 83 (کل 176 ← 259): unit (JWT: valid/expired/امضا/iss/aud/alg none/HS384-512/claim ناقص/نوع نامعتبر/kid/چرخش کلید/ TTL)، integration (نشست، rotation، replay چندنسلی، همزمانی، انقضا/ابطال، restricted، عدم نشت توکن، IDOR، یکتایی hash)، API (جریان کامل HTTP، 401/403/404، `WWW-Authenticate`، logout، IDOR بین دو کاربر، OpenAPI)، settings production (کلید اجباری/ضعیف/مشترک، kid، previous keys).
 - **محلی** (PostgreSQL 16.15، Redis 7.0.15 — نه نسخه‌های CI): 259 passed؛ ruff، mypy (85 فایل)، import-linter (5/0)، `makemigrations --check`، spectacular، pip-audit موفق.
 - **Mutation محلی** (هر کدام باید fail ایجاد کند، کرد): حذف قفل ردیف (1 fail؛ تست همزمانی)، حذف تاریخچهٔ hash (5)، حذف بررسی نشست در احراز (6)، پذیرش الگوریتم دلخواه JWT (2)، ابطال نشست بدون فیلتر کاربر/IDOR (2)، چاپ توکن خام در log (1)، عدم revoke در replay (6).
-- **CI:** پس از push در بخش 7 و توضیح PR.
+- **CI:** بخش 7.
 
 ## 5. محدودیت‌ها، ریسک‌ها، موارد باز
 - رویداد امنیتی فعلاً log ساخت‌یافته است؛ جدول `audit_security_events` متعلق به M2.5 است و ساخته نشد.
@@ -39,4 +39,5 @@
 مدل/سرویس/API در `backend/apps/identity/**`؛ `config/settings/{base,dev,test,prod}.py`؛ `pyproject.toml` و `requirements/{prod,dev}.lock` (pyjwt)؛ `.env.example`؛ تست‌های unit/integration/api؛ `docs/{API,DATABASE}.md`، `NEXT.md`، `README.md`، `CHANGELOG.md`.
 
 ## 7. CI
-(پس از اجرا تکمیل می‌شود.)
+- Run 49125628573 روی `80aa69f` (کد M2.3): lint/test/docker/compose-smoke `success` ولی **`security` شکست خورد**: gitleaks (generic-api-key، محتوای redact) یک رشتهٔ ساختگی کلید در `backend/tests/unit/test_tokens.py:128` را false-positive گرفت. اصلاح: رشته با مقدار ساختگی ساده جایگزین شد و چون اسکن کل تاریخچه را می‌بیند، یک fingerprint دقیق در `.gitleaksignore` ثبت شد (commit:file:rule:line)؛ قاعدهٔ gitleaks یا CI ضعیف نشد، تاریخچه بازنویسی نشد. gitleaks 8.30.1 با همان sha256 پین‌شده محلی نیز دانلود و تأیید شد (قبل: 1 یافته؛ بعد: no leaks found).
+- **Run 49159814531 روی `ecc7572`** (push): هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ test: PostgreSQL 17.12 با **259 passed**؛ gitleaks «no leaks found». این Run مبنای اعتبارسنجی کد M2.3 است. کامیت‌های مستنداتی بعدی (اگر باشند) بازاعتبارسنجی کد نیستند.
