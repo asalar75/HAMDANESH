@@ -9,6 +9,9 @@
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+### Status — Phase 01 MERGED into main (2026-12-13)
+- PR #2 با روش Squash ادغام شد (2026-12-13T07:52:29Z)؛ commit ادغام `a1a89805f3e0ca2892805ac9d5fce9f888bf55c5`؛ CI push روی آن Run 49084063697 `success` (مربوط به commit ادغام؛ مبنای اعتبارسنجی کد همچنان Run 48946174733 روی `92d1552`). شاخهٔ `hamdanesh-phase-01` برای سابقه نگه داشته شد. Phase 02 هنوز شروع نشده و نیازمند دستور صریح مالک؛ P-17 و OQها باز.
+
 ### Status — Phase 01 COMPLETE (2026-12-13)
 - Phase 01 با تأیید صریح مالک COMPLETE اعلام شد (شاخهٔ `hamdanesh-phase-01`؛ فقط پایهٔ Backend). مبنای اعتبارسنجی کد: `92d1552` / CI Run 48946174733؛ کامیت‌های بعدی فقط مستندات‌اند. ادغام نشده؛ P-17 و OQها باز؛ Phase 02 شروع نشده.
 
