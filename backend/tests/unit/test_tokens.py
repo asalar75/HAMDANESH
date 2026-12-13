@@ -125,7 +125,7 @@ def test_garbage_is_rejected(garbage):
 
 
 def test_key_rotation_previous_key_verifies_until_removed(settings):
-    old_key = "previous-signing-key-0123456789-abcdefghij"
+    old_key = "p" * 48  # fake, synthetic (not a secret)
     old_token = encode(settings, key=old_key, headers={"kid": "old1"})
     with pytest.raises(tokens.InvalidAccessToken):
         tokens.decode_access_token(old_token)

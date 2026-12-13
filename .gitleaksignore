@@ -1,0 +1,4 @@
+# False positive, fingerprint-scoped (commit:file:rule:line). The value was a synthetic, obviously
+# fake test string ("previous-signing-key-0123456789-…") for JWT key-rotation unit tests; it is
+# not a credential. The file now generates a placeholder instead. History is not rewritten.
+80aa69fe93dfdb882846675ad3ed4ef95a39dab0:backend/tests/unit/test_tokens.py:generic-api-key:128
