@@ -23,8 +23,8 @@
 `POST /api/v1/auth/otp/verify` (200؛ 400 `otp_invalid`؛ 429 `otp_attempts_exceeded`؛ 403 `account_restricted`)، `POST /auth/token/refresh` (200؛ 401 `invalid_refresh_token`؛ 403)، `POST /auth/logout` (204)، `GET /auth/sessions` (فقط نشست‌های فعال خود کاربر؛ `is_current`؛ بدون hash/توکن)، `DELETE /auth/sessions/{id}` (204؛ نشست دیگران/ناموجود ⇒ 404 بدون تمایز). `user.roles` = `[]` تا RBAC (M2.4)؛ فیلد `device` پذیرفته ولی نادیده گرفته می‌شود (`identity_devices` پیاده نشده؛ `device_id` بدون FK). `spectacular --fail-on-warn` rc=0؛ `currency` در schema نیست.
 
 ## 4. تست‌ها و شواهد
-- تست‌های جدید: 83 (کل 176 ← 259): unit (JWT: valid/expired/امضا/iss/aud/alg none/HS384-512/claim ناقص/نوع نامعتبر/kid/چرخش کلید/ TTL)، integration (نشست، rotation، replay چندنسلی، همزمانی، انقضا/ابطال، restricted، عدم نشت توکن، IDOR، یکتایی hash)، API (جریان کامل HTTP، 401/403/404، `WWW-Authenticate`، logout، IDOR بین دو کاربر، OpenAPI)، settings production (کلید اجباری/ضعیف/مشترک، kid، previous keys).
-- **محلی** (PostgreSQL 16.15، Redis 7.0.15 — نه نسخه‌های CI): 259 passed؛ ruff، mypy (85 فایل)، import-linter (5/0)، `makemigrations --check`، spectacular، pip-audit موفق.
+- تست‌های جدید: 94 (کل 176 ← 270؛ 83 تا پیش از کامنت مالک، 11 خالص پس از آن): unit (JWT: valid/expired/امضا/iss/aud/alg none/HS384-512/claim ناقص/نوع نامعتبر/kid/چرخش کلید/ TTL)، integration (نشست، rotation، replay چندنسلی، همزمانی، انقضا/ابطال، restricted، عدم نشت توکن، IDOR، یکتایی hash)، API (جریان کامل HTTP، 401/403/404، `WWW-Authenticate`، logout، IDOR بین دو کاربر، OpenAPI)، settings production (کلید اجباری/ضعیف/مشترک، kid، previous keys).
+- **محلی** (PostgreSQL 16.15، Redis 7.0.15 — نه نسخه‌های CI): 270 passed (در اجرای اولیه پیش از کامنت مالک: 259)؛ ruff، mypy (85 فایل)، import-linter (5/0)، `makemigrations --check`، spectacular، pip-audit موفق.
 - **Mutation محلی** (هر کدام باید fail ایجاد کند، کرد): حذف قفل ردیف (1 fail؛ تست همزمانی)، حذف تاریخچهٔ hash (5)، حذف بررسی نشست در احراز (6)، پذیرش الگوریتم دلخواه JWT (2)، ابطال نشست بدون فیلتر کاربر/IDOR (2)، چاپ توکن خام در log (1)، عدم revoke در replay (6).
 - **CI:** بخش 7.
 
@@ -40,7 +40,10 @@
 
 ## 7. CI
 - Run 49125628573 روی `80aa69f` (کد M2.3): lint/test/docker/compose-smoke `success` ولی **`security` شکست خورد**: gitleaks (generic-api-key، محتوای redact) یک رشتهٔ ساختگی کلید در `backend/tests/unit/test_tokens.py:128` را false-positive گرفت. اصلاح: رشته با مقدار ساختگی ساده جایگزین شد و چون اسکن کل تاریخچه را می‌بیند، یک fingerprint دقیق در `.gitleaksignore` ثبت شد (commit:file:rule:line)؛ قاعدهٔ gitleaks یا CI ضعیف نشد، تاریخچه بازنویسی نشد. gitleaks 8.30.1 با همان sha256 پین‌شده محلی نیز دانلود و تأیید شد (قبل: 1 یافته؛ بعد: no leaks found).
-- **Run 49159814531 روی `ecc7572`** (push): هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ test: PostgreSQL 17.12 با **259 passed**؛ gitleaks «no leaks found». این Run مبنای اعتبارسنجی کد M2.3 است. کامیت‌های مستنداتی بعدی (اگر باشند) بازاعتبارسنجی کد نیستند.
+- Run 49159814531 روی `ecc7572` (push؛ **اجرای قبلی، پیش از تصمیم مالک؛ شواهد نهایی نیست**): هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ test: PostgreSQL 17.12 با **259 passed**؛ gitleaks «no leaks found». 
+
+- **شواهد نهایی CI (پس از تصمیم‌های M2.3-D1/D2):** Run **49162181149** (pull_request) و Run 49162174708 (push) روی HEAD کد/تست **`c9ee2a8e7dc5b9e1c7fbe8b2815a25a5cbb77a30`**؛ هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ job تست: **270 passed** روی PostgreSQL 17.12. این مبنای اعتبارسنجی نهایی کد M2.3 است.
+- کامیت‌های بعدی روی شاخه فقط مستنداتی‌اند (همسان‌سازی همین گزارش و NEXT)؛ CI آن‌ها بازاعتبارسنجی کد نیست. وضعیت PR #6: باز، ادغام‌نشده؛ Phase 02 COMPLETE نیست.
 
 ## ضمیمه — اصلاح پس از کامنت مالک (2026-12-13)
 تغییرات: `RESTRICTED` شامل `deactivated`؛ مسیر `_login_user` در otp؛ revoke نشست هنگام رد Access JWT محدود؛ `issue_access_token(not_after=)` برای سقف exp. تست‌های افزوده/اصلاح‌شده: عمر پیش‌فرض ۳۰ روز، رد rotation پس از مهلت مطلق (حتی پس از یک rotation قبلی)، عدم تمدید با rotation، سقف exp، و deactivated برای OTP/refresh/Access (سرویس و API). تست قدیمیِ «deactivated مجاز» حذف و جایگزین شد (رفتار طبق مصوبه عوض شده، نه سست‌سازی). نتیجهٔ محلی: ۲۷۰ تست پاس؛ ruff/format/mypy/import-linter سبز؛ mutation (حذف deactivated از RESTRICTED/otp) ⇒ ۷ تست fail؛ mutation (حذف سقف exp) ⇒ ۱ تست fail. نتیجهٔ CI در PR ثبت می‌شود.
