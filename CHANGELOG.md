@@ -9,6 +9,9 @@
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+### Added — Phase 02 گام اول: M2.1/M2.2 (شاخهٔ `hamdanesh-phase-02`، PR باز؛ COMPLETE نیست)
+- `apps/identity` (جدول‌های `identity_users` و `identity_otp_challenges`)، سرویس OTP (HMAC، مصرف یک‌بار، سقف تلاش، قفل ردیف)، rate limit Redis، Adapter تحویل Fake (dev/test؛ در production فقط `disabled`)، `POST /api/v1/auth/otp/request`. بدون session/refresh (گیت P-06)، بدون SMS واقعی (OQ-SMS). جزئیات: `docs/reports/PHASE-02-REPORT.md`.
+
 ### Status — Phase 01 MERGED into main (2026-12-13)
 - PR #2 با روش Squash ادغام شد (2026-12-13T07:52:29Z)؛ commit ادغام `a1a89805f3e0ca2892805ac9d5fce9f888bf55c5`؛ CI push روی آن Run 49084063697 `success` (مربوط به commit ادغام؛ مبنای اعتبارسنجی کد همچنان Run 48946174733 روی `92d1552`). شاخهٔ `hamdanesh-phase-01` برای سابقه نگه داشته شد. Phase 02 هنوز شروع نشده و نیازمند دستور صریح مالک؛ P-17 و OQها باز.
 

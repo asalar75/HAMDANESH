@@ -28,3 +28,19 @@ SPECTACULAR_SETTINGS = {
     **SPECTACULAR_SETTINGS,  # noqa: F405
     "SERVE_PERMISSIONS": ["apps.common.api.permissions.DenyAll"],
 }
+
+# OTP: the HMAC key is required; delivery stays disabled (fail-closed) until the owner decides
+# OQ-SMS and a real adapter exists. "fake" is rejected outright in production.
+OTP_HMAC_KEY = env("OTP_HMAC_KEY")
+if len(OTP_HMAC_KEY) < 32:
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("OTP_HMAC_KEY must be at least 32 characters in production.")
+OTP_DELIVERY_BACKEND = env("OTP_DELIVERY_BACKEND", "disabled")
+if OTP_DELIVERY_BACKEND != "disabled":
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured(
+        "OTP_DELIVERY_BACKEND must be 'disabled' in production until OQ-SMS is decided."
+    )
+OTP_FAKE_DELIVERY_ALLOWED = False

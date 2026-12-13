@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "apps.common",
+    "apps.identity",
 ]
 
 MIDDLEWARE = [
@@ -121,6 +122,24 @@ OUTBOX_BATCH_SIZE = int(os.environ.get("OUTBOX_BATCH_SIZE", "100"))
 OUTBOX_MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "8"))
 OUTBOX_LEASE_SECONDS = int(os.environ.get("OUTBOX_LEASE_SECONDS", "120"))
 OUTBOX_BACKOFF_BASE_SECONDS = int(os.environ.get("OUTBOX_BACKOFF_BASE_SECONDS", "5"))
+
+# --- Identity / OTP (Phase 02, M2.2) ----------------------------------------------
+# Values from docs/SECURITY.md §2 and docs/API.md §9.1: 6 digits, 2 min TTL, 5 attempts,
+# 60 s resend.
+OTP_TTL_SECONDS = 120
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_AFTER_SECONDS = 60
+# Rate-limit numbers below are NOT owner decisions (the docs give none): conservative
+# implementation defaults, tunable by environment, to be confirmed in the Phase 02 report.
+OTP_RATE_PHONE_PER_DAY = int(os.environ.get("OTP_RATE_PHONE_PER_DAY", "10"))
+OTP_RATE_IP_PER_HOUR = int(os.environ.get("OTP_RATE_IP_PER_HOUR", "30"))
+OTP_LOCK_BASE_SECONDS = int(os.environ.get("OTP_LOCK_BASE_SECONDS", "300"))  # doubles per lock
+OTP_LOCK_MAX_SECONDS = int(os.environ.get("OTP_LOCK_MAX_SECONDS", "86400"))
+# Fail-closed delivery (OQ-SMS is open): "disabled" refuses to send; "fake" is dev/test only and
+# additionally needs OTP_FAKE_DELIVERY_ALLOWED (True only in dev/test settings).
+OTP_DELIVERY_BACKEND = os.environ.get("OTP_DELIVERY_BACKEND", "disabled")
+OTP_FAKE_DELIVERY_ALLOWED = False
+OTP_HMAC_KEY = ""  # set per environment (dev/test: fake value; prod: required, >= 32 chars)
 
 # --- Celery (P-04) ----------------------------------------------------------
 CELERY_BROKER_URL = REDIS_URL
