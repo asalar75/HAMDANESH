@@ -89,3 +89,14 @@ name = "common.contracts (shared kernel) must not depend on models, services or 
 type = "forbidden"
 source_modules = ["apps.common.contracts"]
 forbidden_modules = ["apps.common.models", "apps.common.services", "apps.common.api"]
+
+[[tool.importlinter.contracts]]
+name = "identity layers: api -> services -> models"
+type = "layers"
+layers = ["apps.identity.api", "apps.identity.services", "apps.identity.models"]
+
+[[tool.importlinter.contracts]]
+name = "common must not depend on identity (shared kernel stays below feature modules)"
+type = "forbidden"
+source_modules = ["apps.common"]
+forbidden_modules = ["apps.identity"]

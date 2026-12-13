@@ -9,6 +9,13 @@ import pytest
 pytestmark = [pytest.mark.api]
 
 
+PROD_OK = {
+    "DJANGO_SECRET_KEY": "x" * 50,
+    "DJANGO_ALLOWED_HOSTS": "example.test",
+    "OTP_HMAC_KEY": "k" * 40,
+}
+
+
 def _import_prod(extra_env):
     env = {
         k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "DATABASE_", "REDIS_"))
@@ -35,7 +42,7 @@ def test_prod_requires_allowed_hosts():
 
 
 def test_prod_loads_with_required_values_and_debug_off():
-    env_ok = {"DJANGO_SECRET_KEY": "x" * 50, "DJANGO_ALLOWED_HOSTS": "example.test"}
+    env_ok = PROD_OK
     result = _import_prod(env_ok)
     assert result.returncode == 0, result.stderr
 
@@ -57,7 +64,7 @@ def test_prod_flags_are_safe():
         "assert s.DEBUG is False and s.SECURE_SSL_REDIRECT and s.SECURE_HSTS_SECONDS > 0; "
         "deny = ['apps.common.api.permissions.DenyAll']; "
         "assert s.SPECTACULAR_SETTINGS['SERVE_PERMISSIONS'] == deny",
-        {"DJANGO_SECRET_KEY": "x" * 50, "DJANGO_ALLOWED_HOSTS": "example.test"},
+        PROD_OK,
     )
     assert result.returncode == 0, result.stderr
 
@@ -72,3 +79,47 @@ def test_wsgi_without_env_uses_production_settings():
     # No DJANGO_SETTINGS_MODULE and no prod secrets -> must fail asking for the PROD secret key.
     result = _run_code("import config.wsgi")
     assert result.returncode != 0 and "DJANGO_SECRET_KEY" in result.stderr
+
+
+def test_prod_requires_otp_hmac_key():
+    env = {k: v for k, v in PROD_OK.items() if k != "OTP_HMAC_KEY"}
+    result = _import_prod(env)
+    assert result.returncode != 0 and "OTP_HMAC_KEY" in result.stderr
+
+
+def test_prod_rejects_short_otp_hmac_key():
+    result = _import_prod({**PROD_OK, "OTP_HMAC_KEY": "short"})
+    assert result.returncode != 0 and "OTP_HMAC_KEY" in result.stderr
+
+
+@pytest.mark.parametrize("backend", ["fake", "sms", ""])
+def test_prod_rejects_any_otp_delivery_backend_other_than_disabled(backend):
+    result = _import_prod({**PROD_OK, "OTP_DELIVERY_BACKEND": backend})
+    assert result.returncode != 0 and "OTP_DELIVERY_BACKEND" in result.stderr
+
+
+def test_prod_otp_delivery_is_disabled_and_fake_not_allowed_by_default():
+    result = _run_code(
+        "import config.settings.prod as s; "
+        "assert s.OTP_DELIVERY_BACKEND == 'disabled' and s.OTP_FAKE_DELIVERY_ALLOWED is False",
+        PROD_OK,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_fake_adapter_refuses_to_run_when_not_allowed():
+    result = _run_code(
+        "import os; os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings.prod'; "
+        "import django; django.setup(); "
+        "from apps.identity.services.delivery import FakeOtpDelivery; FakeOtpDelivery()",
+        PROD_OK,
+    )
+    assert result.returncode != 0 and "not allowed" in result.stderr
+
+
+def test_default_delivery_backend_in_base_settings_is_fail_closed():
+    result = _run_code(
+        "import config.settings.base as s; "
+        "assert s.OTP_DELIVERY_BACKEND == 'disabled' and s.OTP_FAKE_DELIVERY_ALLOWED is False",
+    )
+    assert result.returncode == 0, result.stderr
