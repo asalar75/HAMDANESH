@@ -4,7 +4,7 @@
 
 حوزه‌ها: پزشکی، روان‌شناسی، حقوق، تحصیل، مهندسی، کشاورزی، فناوری، صنعت، تصفیه آب، کسب‌وکار، مالی، هنر، ورزش، خودرو، مهاجرت و سایر تخصص‌ها.
 
-> **وضعیت فعلی (2026-12-12):** Phase 00 (مستندات پایه، D-18 تا D-23) ادغام شده است. **Phase 01** (زیرساخت Backend: Django/DRF، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` **پیاده و اعتبارسنجی شده و منتظر بازبینی مالک است** (هنوز ادغام نشده؛ اعلام COMPLETE و PR فقط با دستور صریح او). بنابراین کد اجرایی Backend، migrationها و Compose توسعه روی آن شاخه وجود دارند؛ هیچ ماژول دامنه (Phase 02 به بعد) ساخته نشده است. (توضیح قبلی «فقط مستندات؛ بدون کد» مربوط به Phase 00 بود و تاریخی است.)
+> **وضعیت فعلی (2026-12-12):** Phase 00 (مستندات پایه، D-18 تا D-23) ادغام شده است. **Phase 01** (زیرساخت Backend: Django/DRF، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` **با تأیید صریح مالک (2026-12-13) COMPLETE اعلام شد و منتظر بازبینی PR توسط مالک است** (هنوز ادغام نشده). بنابراین کد اجرایی Backend، migrationها و Compose توسعه روی آن شاخه وجود دارند؛ هیچ ماژول دامنه (Phase 02 به بعد) ساخته نشده است. (توضیح قبلی «فقط مستندات؛ بدون کد» مربوط به Phase 00 بود و تاریخی است.)
 > برای ادامهٔ کار، ابتدا [`NEXT.md`](NEXT.md) را بخوانید.
 
 ## تصمیم‌های قطعی
@@ -66,7 +66,7 @@
 
 ## شروع
 
-> **وضعیت Phase 01 (2026-12-12): اجرا و اعتبارسنجی شد؛ منتظر بازبینی مالک.** کد پایه (Django، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` است؛ CI (پنج job: lint، test، docker، security، compose-smoke) روی کد `92d1552` سبز شد (Run 48946174733) و همهٔ معیارهای اجباری PASS گزارش شده‌اند. اعلام COMPLETE و ساخت PR فقط با دستور صریح مالک. جزئیات: [`docs/reports/PHASE-01-REPORT.md`](docs/reports/PHASE-01-REPORT.md) و [`docs/qa/PHASE-01-ENV-CHECKLIST.md`](docs/qa/PHASE-01-ENV-CHECKLIST.md).
+> **وضعیت Phase 01 (2026-12-13): COMPLETE (تأیید صریح مالک)؛ منتظر بازبینی PR و ادغام توسط مالک.** کد پایه (Django، `apps/common`، Docker/Compose، CI) روی شاخهٔ `hamdanesh-phase-01` است؛ CI (پنج job: lint، test، docker، security، compose-smoke) روی کد `92d1552` سبز شد (Run 48946174733) و همهٔ معیارهای اجباری PASS گزارش شده‌اند. ادغام فقط با مالک. جزئیات: [`docs/reports/PHASE-01-REPORT.md`](docs/reports/PHASE-01-REPORT.md) و [`docs/qa/PHASE-01-ENV-CHECKLIST.md`](docs/qa/PHASE-01-ENV-CHECKLIST.md).
 
 ### راه‌اندازی محلی (اعتبارسنجی‌شده در CI؛ نیازمند Docker)
 ```bash
