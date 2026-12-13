@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Build:  docker build -f deploy/docker/Dockerfile.backend -t hamdanesh-backend backend
+# Base image tag tracks the Python 3.13 minor line; pin a digest/patch in release builds (V-01).
+
+FROM python:3.13-slim-bookworm AS builder
+WORKDIR /src
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+COPY requirements/prod.lock ./
+# Hashes are verified here (builder); the runtime stage installs only these wheels, offline.
+RUN pip wheel --require-hashes --wheel-dir /wheels -r prod.lock
+
+FROM python:3.13-slim-bookworm AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    DJANGO_SETTINGS_MODULE=config.settings.prod
+RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
+WORKDIR /app
+COPY --from=builder /wheels /wheels
+COPY requirements/prod.lock /tmp/prod.lock
+RUN pip install --no-cache-dir --no-index --find-links=/wheels -r /tmp/prod.lock \
+    && rm -rf /wheels /tmp/prod.lock
+COPY --chown=app:app . /app
+USER app
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import os,sys,urllib.request as u; h=(os.environ.get('DJANGO_ALLOWED_HOSTS','localhost').split(',')[0].strip() or 'localhost'); r=u.Request('http://127.0.0.1:8000/api/v1/health/live', headers={'Host': h}); sys.exit(0 if u.urlopen(r, timeout=3).status == 200 else 1)"
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-"]

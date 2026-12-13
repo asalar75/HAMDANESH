@@ -1,6 +1,6 @@
 # DATABASE — طراحی پایگاه داده (PostgreSQL)
 
-نسخه: 0.3 (اصلاح طبق D-18 تا D-23) · طراحی منطقی/فیزیکی قابل پیاده‌سازی؛ هیچ دیتابیس واقعی ساخته نشده است. مهاجرت‌ها در Phase 01 به بعد با Django Migrations پیاده می‌شوند.
+نسخه: 0.3 (اصلاح طبق D-18 تا D-23) · طراحی منطقی/فیزیکی قابل پیاده‌سازی؛ این سند طراحی است. در Phase 01 (شاخهٔ `hamdanesh-phase-01`، در انتظار بازبینی مالک) فقط جدول‌های `common` (`common_idempotency_keys`, `common_outbox_events`) و extensionها با Django Migrations پیاده شده‌اند؛ بقیهٔ جدول‌ها هنوز پیاده نشده‌اند. مهاجرت‌ها از Phase 01 به بعد با Django Migrations پیاده می‌شوند.
 
 > طراحی کامل بلندمدت حفظ شده است، اما **در MVP فقط جدول‌های ماژول‌های MVP ساخته می‌شوند** (جدول «نقشهٔ MVP» در §0.1). بخش‌های دارای برچسب 🔜 «پس از MVP» طراحی آینده‌اند و در مهاجرت‌های فازهای 01 تا 06 ایجاد نمی‌شوند.
 
@@ -76,7 +76,7 @@
 | created_at | timestamptz NN | |
 | expires_at | timestamptz NN | معمولاً +24h تا +7d |
 
-UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE برای null). ایندکس: `expires_at` (پاک‌سازی).
+UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE برای null). ایندکس: `expires_at` (پاک‌سازی). **پیاده‌سازی Phase 01:** `UniqueConstraint(nulls_distinct=False)`؛ `user_id` تا Phase 02 بدون FK (جدول identity وجود ندارد)؛ `expires_at` برای `in_progress` مهلت اجاره (پیش‌فرض ۳۰۰ ثانیه، بازیابی پس از crash) و برای `completed` مهلت نگهداری (پیش‌فرض ۸۶۴۰۰ ثانیه) است؛ CHECK روی `status`. مالکیت اجاره با مقدار دقیق `expires_at` (compare-and-swap) مشخص می‌شود؛ درخواستی که اجاره‌اش را از دست داده تراکنش handler را rollback می‌کند (`409`) و ردیف مالک جدید را تغییر یا حذف نمی‌کند.
 
 ### common_outbox_events
 | فیلد | نوع | توضیح |
@@ -89,7 +89,13 @@ UQ: `(user_id, method, path, key)` (با `NULLS NOT DISTINCT` یا COALESCE بر
 | created_at | timestamptz NN | |
 | published_at | timestamptz NULL | |
 | attempts | integer NN default 0 | |
-ایندکس: `(published_at) WHERE published_at IS NULL`, `(created_at)`.
+| status | varchar(16) NN default 'pending' | `pending`/`processing`/`published`/`failed` (CHECK) — افزودهٔ Phase 01 |
+
+**سقف تلاش (P-18، مصوب):** `OUTBOX_MAX_ATTEMPTS` شامل crash worker هم هست؛ رخدادی که پس از آخرین تلاش مجاز lease‌اش منقضی شود در claim بعدی اتمیک `failed` می‌شود (خطای قبلی حفظ + `lease_expired_max_attempts`)، تحویل نمی‌شود و برای بررسی دستی باقی می‌ماند؛ حذف بی‌صدا نداریم.
+| available_at | timestamptz NN | زمان ازسرگیری بعدی (backoff) — افزودهٔ Phase 01 |
+| locked_until | timestamptz NULL | اجارهٔ claim؛ بازیابی ردیف‌های رهاشده — افزودهٔ Phase 01 |
+| last_error | varchar(200) NN default '' | فقط نوع خطا، بدون payload/راز — افزودهٔ Phase 01 |
+ایندکس: `(available_at) WHERE status IN ('pending','processing')`, `(created_at)`. (پیاده‌سازی Phase 01 به‌جای ایندکس `published_at IS NULL`؛ `published_at` همچنان ثبت می‌شود.) ارسال حداقل‌یک‌بار؛ مصرف‌کننده باید idempotent باشد؛ claim با `FOR UPDATE SKIP LOCKED`.
 
 ---
 

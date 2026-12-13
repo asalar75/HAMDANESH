@@ -4,6 +4,29 @@
 
 ## [Unreleased]
 
+### Added — Phase 01 (در حال انجام؛ اعتبارسنجی محیط واقعی باقی‌مانده) — 2026-11-20
+- `backend/`: اسکلت Django 5.2 LTS (`config/settings/{base,dev,test,prod}`)، `apps/common` (مدل پایه UUIDv4، `IdempotencyKey`، `OutboxEvent`، سرویس‌های idempotency/outbox، middleware `X-Request-ID`، قالب خطا، صفحه‌بندی cursor، `health/live|ready`، OpenAPI با drf-spectacular، فیلد مبلغ `TomanField`/`TomanAmountField` با قاعدهٔ `_toman`)، Celery (worker/beat، تسک outbox)، migrationهای `0001_extensions` و `0002`.
+- `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
+- تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
+- `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+### Status — Phase 01 COMPLETE (2026-12-13)
+- Phase 01 با تأیید صریح مالک COMPLETE اعلام شد (شاخهٔ `hamdanesh-phase-01`؛ فقط پایهٔ Backend). مبنای اعتبارسنجی کد: `92d1552` / CI Run 48946174733؛ کامیت‌های بعدی فقط مستندات‌اند. ادغام نشده؛ P-17 و OQها باز؛ Phase 02 شروع نشده.
+
+### Changed — Phase 01 (اجرای مصوبات P-18..P-22، 2026-12-12)
+- Outbox: سقف `OUTBOX_MAX_ATTEMPTS` شامل crash worker (رخداد سمی ⇒ `failed` اتمیک، بدون حذف)؛ 5 تست واقعی جدید.
+- Compose/CI: حذف MinIO (P-19)؛ Redis `8.2.13-alpine` (P-20)؛ `actions/checkout` v7.0.1 و `setup-python` v7.1.0 با SHA کامل، gitleaks 8.30.1 با sha256 (P-21)؛ uv 0.11.32 pinشده + `requirements/compile.sh` (P-22).
+- حذف تنظیم بلااستفادهٔ `S3_ENDPOINT` و متغیرهای MinIO از `.env.example`.
+
+### Added/Fixed — Phase 01 (تکمیل اعتبارسنجی محیط، 2026-12-12)
+- تست‌های بازیابی Outbox با worker واقعی (SIGKILL، lease، reclaim، worker قدیمی)؛ lockfileهای hash‌دار `backend/requirements/{prod,dev}.lock`؛ CI و Dockerfile از lock نصب می‌کنند؛ job `compose-smoke` و `deploy/scripts/compose-smoke.sh`؛ مرحلهٔ rollback مهاجرت در CI.
+- رفع: `celery beat` در Compose به‌خاطر `PermissionError` روی `/app` بالا نمی‌آمد (schedule به `/tmp`)؛ خطاهای mypy 2.4 در تست جدید.
+- یافته‌های باز (نیازمند تصمیم مالک): P-18..P-22 در `docs/DECISIONS.md`.
+
+### Fixed — Phase 01 — 2026-12-11
+- تست `test_request_that_lost_its_lease_*` (اتصال مستقل برای شبیه‌سازی take-over)؛ علت شکست CI Run 44804333366 خطای طراحی تست بود نه سرویس. جزئیات: `docs/reports/PHASE-01-REPORT.md` §0.
+
+- **[وضعیت تاریخی 2026-11-20؛ وضعیت فعلی در بخش‌های «Changed/Added/Fixed» 2026-12-12 بالا و در گزارش]** Phase 01 تکمیل‌شده نبود: Docker، PostgreSQL، Redis، migration، CI و تست‌های integration اجرا نشده‌اند.
+
 ### Added — Phase 00 (2026-11-19)
 - مستندات پایه: `README.md`, `CLAUDE.md`, `CHANGELOG.md`, `NEXT.md`
 - `docs/SRS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/SECURITY.md`

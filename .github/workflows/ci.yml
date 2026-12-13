@@ -1,0 +1,116 @@
+# CI (P-13). Executed on GitHub (see docs/reports/PHASE-01-REPORT.md). P-21 (approved): Actions are
+# pinned to full commit SHAs of the verified releases (comment = tag); gitleaks to version + sha256.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main, "hamdanesh-phase-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  GITLEAKS_VERSION: "8.30.1"   # P-21 (approved); sha256 below is the linux_x64 tarball, equal to the official checksums file
+  GITLEAKS_LINUX_X64_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: backend}}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements/dev.lock}
+      - run: pip install --require-hashes -r requirements/dev.lock
+      - name: ruff lint
+        run: ruff check .
+      - name: ruff format check
+        run: ruff format --check .
+      - name: mypy (gradual)
+        run: mypy apps config tests
+      - name: import-linter (P-02 module boundaries)
+        run: lint-imports
+
+  test:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: backend}}
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env: {POSTGRES_DB: hamdanesh, POSTGRES_USER: hamdanesh, POSTGRES_PASSWORD: ci-only-password}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hamdanesh" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8.2.13-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DATABASE_URL: postgres://hamdanesh:ci-only-password@localhost:5432/hamdanesh
+      REDIS_URL: redis://localhost:6379/1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements/dev.lock}
+      - run: pip install --require-hashes -r requirements/dev.lock
+      - name: migrations are in sync with models
+        run: python manage.py makemigrations --check --dry-run
+      - name: apply migrations on a clean database
+        run: python manage.py migrate --noinput
+      - name: migration rollback and re-apply (0002 -> 0001 -> 0)
+        run: |
+          python manage.py migrate common zero --noinput
+          python manage.py migrate --noinput
+      - name: OpenAPI schema validates
+        run: python manage.py spectacular --validate --file /tmp/schema.yml
+      - name: tests (unit + integration + api)
+        run: pytest
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}   # gitleaks scans history; no token left in .git
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "${{ env.PYTHON_VERSION }}"}
+      - name: pip-audit (Python dependencies)
+        run: |
+          pip install --require-hashes -r backend/requirements/dev.lock
+          # audits exactly the locked project dependencies (runtime + dev), nothing else
+          pip-audit --require-hashes --disable-pip -r backend/requirements/dev.lock
+      - name: gitleaks (redacted output; secrets are never printed)
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_LINUX_X64_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          ./gitleaks detect --source . --redact --no-banner --exit-code 1
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: build backend image
+        run: docker build -f deploy/docker/Dockerfile.backend -t hamdanesh-backend:ci backend
+      - name: compose file is valid
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f deploy/compose/compose.dev.yml config --quiet
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: compose up, health, endpoints, logs, controlled down
+        run: bash deploy/scripts/compose-smoke.sh

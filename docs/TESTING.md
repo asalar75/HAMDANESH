@@ -89,6 +89,8 @@
 | مهاجرت | `makemigrations --check` + اجرا از صفر | بدون مهاجرت ناقص |
 | E2E (شبانه) | integration_test/Playwright | سبز یا ثبت تیکت |
 
+**اجرای محلی (Phase 01):** `cd backend`؛ `ruff check . && ruff format --check . && mypy apps config tests && lint-imports`؛ تست‌ها: `pytest -m unit` (بدون سرویس)، `pytest -m "integration or api"` (نیازمند PostgreSQL و Redis واقعی)؛ نشانگرها در `backend/pyproject.toml`. تست‌های همروندی Idempotency/outbox و round-trip Celery↔Redis فقط روی سرویس واقعی معنا دارند؛ تست خرابی Redis/DB در `ready` با monkeypatch شبیه‌سازی شده و **اثبات قطع واقعی نیست** (آن در Compose با توقف سرویس انجام می‌شود).
+
 **حداقل CI در Phase 01 (P-13):** lint، تست‌های موجود، `pip-audit`، `gitleaks`؛ به‌علاوهٔ `import-linter` و اعتبارسنجی OpenAPI (P-02، P-03). بقیهٔ ردیف‌ها با پیشرفت فازها اضافه می‌شوند.
 
 Pull Request بدون سبز بودن دروازه‌ها ادغام نمی‌شود. روی `main` فقط از طریق PR با تأیید مالک.
@@ -105,3 +107,13 @@ Pull Request بدون سبز بودن دروازه‌ها ادغام نمی‌ش
 | وابستگی به سرویس بیرونی | Fake/Contract test؛ تست sandbox PSP فقط دستی و پس از تأیید |
 | داده‌ی ناکافی برای عملکرد | تولید داده‌ی مصنوعی مقیاس‌پذیر |
 | تغییر قوانین/زمان | ماژول زمان جدا و تست‌های وابسته به `tzdata` |
+
+## Phase 01 — بازیابی Outbox با worker واقعی (2026-12-12)
+`backend/tests/integration/test_outbox_recovery.py` با **فرایند OS جدا** برای worker (`outbox_worker_process.py`)، PostgreSQL و Redis واقعی؛ بدون mock/sleep: هماهنگی با barrier روی stdout/stdin (`CLAIMED` سپس انتظار/SIGKILL) و انقضای lease با جابه‌جایی `locked_until` به گذشته. سه سناریو: (1) kill مرحلهٔ پردازش ⇒ عدم claim تا انقضا ⇒ reclaim و اجرای اثر دقیقاً یک‌بار؛ (2) reclaim سپس خطای handler ⇒ `pending` با backoff درجهٔ دوم؛ (3) worker قدیمی پس از reclaim بیدار می‌شود ⇒ `lost=1` و وضعیت مالک جدید دست‌نخورده (اثر خارجی طبق قرارداد at-least-once ممکن است دوبار اجرا شود). **Mutation-verified:** حذف ownership guard یا حذف reclaim هر دو تست‌ها را FAIL می‌کند. رفتار «پیام سمی» تعریف‌نشده است ⇒ P-18.
+
+## وابستگی‌ها
+نصب فقط از lockfile: `pip install --require-hashes -r backend/requirements/dev.lock` (CI و ایمیج Docker همین را استفاده می‌کنند؛ بازتولید: سربرگ هر lockfile).
+
+### سقف تلاش Outbox (P-18) — تست‌ها
+در همان `test_outbox_recovery.py` (PostgreSQL/Redis واقعی، worker واقعی، بدون mock/sleep): crash مکرر تا سقف ⇒ `failed` و عدم تحویل مجدد؛ مرز دقیق (`CAP-1` تحویل می‌شود، `CAP` و `CAP+1` ⇒ `failed`)؛ حفظ خطای قبلی (≤ 200 نویسه)؛ ۴ worker هم‌زمان روی ۶ رخداد سوخته: هر رخداد دقیقاً یک‌بار `failed`؛ worker قدیمی پس از `failed` شدن `lost` می‌شود. **Mutation-verified:** حذف سقف ⇒ 6 تست FAIL؛ `>` به‌جای `>=` ⇒ 5 FAIL؛ حذف ownership guard ⇒ 2 FAIL.
+

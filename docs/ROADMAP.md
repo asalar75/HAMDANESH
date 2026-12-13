@@ -83,7 +83,7 @@
 **وابستگی:** 00.
 **Milestones:**
 - M1.1 اسکلت پروژه Django (`config/`, `apps/common`)، تنظیمات چندمحیطی، `pyproject`، lint/format (ruff، black/ruff-format)، pre-commit.
-- M1.2 Docker/Compose توسعه (app، **celery worker/beat**، postgres، redis، minio)، `.env.example`؛ ساختار monorepo (P-12): `backend/`، `mobile/`، `admin/`، `deploy/`، `docs/`.
+- M1.2 Docker/Compose توسعه (app، **celery worker/beat**، postgres، redis؛ **MinIO طبق P-19 در Phase 01 حذف شد**، قرارداد S3-compatible به فاز storage موکول است)، `.env.example`؛ ساختار monorepo (P-12): `backend/`، `mobile/`، `admin/`، `deploy/`، `docs/`.
 - M1.3 مدل پایه (**UUIDv4** طبق D-22، timestamps)، افزونه‌های PG، مهاجرت اول، قراردادهای نام‌گذاری (از جمله پسوند `_toman` برای ستون‌های مبلغ؛ D-19).
 - M1.4 پایهٔ API: DRF، OpenAPI با **drf-spectacular** (P-03؛ تولید و اعتبارسنجی schema)، قالب خطا، صفحه‌بندی، `X-Request-ID`، health endpointها؛ نوع/قالب مبلغ تومان (D-19).
 - M1.5 Idempotency و outbox (`common_*`) + تست‌ها؛ **Celery با Redis** (P-04) به‌عنوان زیرساخت قابل‌استفاده (تنظیمات، worker، یک task نمونه/health)؛ لازم نیست عملیات MVP همه ناهمگام باشند.

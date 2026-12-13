@@ -1,0 +1,91 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hamdanesh-backend"
+version = "0.1.0"
+description = "HamDanesh backend (Modular Monolith) — Phase 01 foundation"
+requires-python = ">=3.13,<3.14"
+# Version policy: see docs/DECISIONS.md (V-xx). Ranges live here; exact, hash-pinned versions live
+# in requirements/{prod,dev}.lock (CI and the Docker image install from those).
+dependencies = [
+  "Django~=5.2.19",              # 5.2 LTS (supported to 2028-04-30; endoflife.date, 2026-11-19)
+  "djangorestframework>=3.16,<4",
+  "drf-spectacular>=0.28,<1",    # P-03
+  "celery[redis]>=5.5,<6",       # P-04 (the extra pins a compatible redis client)
+  "redis>=5.2",
+  "psycopg[binary]>=3.2,<4",
+  "gunicorn>=23,<24",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8,<10",
+  "pytest-django>=4.9,<5",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "import-linter>=2.1,<3",       # P-02
+  "pip-audit>=2.7,<3",           # P-13
+  "pre-commit>=3.8",
+]
+
+[tool.setuptools]
+py-modules = []                    # dependencies-only project; code is run in place
+
+# ---------------------------------------------------------------- Ruff
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["**/migrations/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ", "S", "C4", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "DJ008", "RUF012"]   # Persian text in strings/comments
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"config/settings/dev.py" = ["S105"]
+"config/settings/test.py" = ["S105"]
+
+# ---------------------------------------------------------------- mypy (gradual)
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = false
+exclude = ["migrations/"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "unit: pure unit tests, no database or network",
+  "integration: needs real PostgreSQL and/or Redis",
+  "api: HTTP/contract tests through the Django test client",
+]
+
+# ---------------------------------------------------------------- import-linter (P-02)
+[tool.importlinter]
+root_packages = ["apps", "config"]
+
+[[tool.importlinter.contracts]]
+name = "apps must not import project config"
+type = "forbidden"
+source_modules = ["apps"]
+forbidden_modules = ["config"]
+
+[[tool.importlinter.contracts]]
+name = "common layers: api -> services -> models"
+type = "layers"
+layers = ["apps.common.api", "apps.common.services", "apps.common.models"]
+
+[[tool.importlinter.contracts]]
+name = "common.contracts (shared kernel) must not depend on models, services or api"
+type = "forbidden"
+source_modules = ["apps.common.contracts"]
+forbidden_modules = ["apps.common.models", "apps.common.services", "apps.common.api"]
