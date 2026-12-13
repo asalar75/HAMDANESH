@@ -16,7 +16,8 @@
 | `0e34b2c` | فایل دستور مالک `docs/prompts/PHASE-01-COMPLETE-AND-OPEN-PR.md` | Run 49064492470 — `cancelled` (با push بعدی توسط concurrency لغو شد؛ نتیجهٔ موفقیت ادعا نمی‌شود) |
 | `9d875d2` | اعلام COMPLETE در گزارش/NEXT/README/CHANGELOG | Run 49064581155 — `success`؛ هر پنج job (فقط‌مستندات) |
 | `4a15c93` | ثبت شواهد CI کامیت اعلام COMPLETE (`0e34b2c` لغو‌شده، `9d875d2` موفق) | دو اجرا روی همین SHA: Run 49064697840 (رویداد `push`) و Run 49064841618 (رویداد `pull_request`، پس از ساخت PR #2)؛ هر دو `success` و هر پنج job موفق (فقط‌مستندات؛ بازاعتبارسنجی کد نیست) |
-| `5b4c4a1` | فایل دستور مالک `docs/prompts/PHASE-01-PR-LATEST-CI-EVIDENCE-CORRECTION.md` | اجراها هنگام نگارش در حال اجرا بودند؛ نتیجه از پیش ادعا نمی‌شود |
+| `5b4c4a1` | فایل دستور مالک `docs/prompts/PHASE-01-PR-LATEST-CI-EVIDENCE-CORRECTION.md` | Runهای 49066939838 (`push`) و 49066944427 (`pull_request`) — `cancelled` (با push بعدی توسط concurrency لغو شدند؛ شکست نیستند) |
+| `deb09ee` | افزودن اجراهای `4a15c93` به جدول CI | Run 49067025755 (`push`) و Run 49067029441 (`pull_request`) — هر دو `success`، هر پنج job موفق (فقط‌مستندات) |
 
 محدودیت‌های شفاف: شواهد Docker/PostgreSQL 17.12/Redis 8.2.13 از CI است (sandbox محلی به Docker Hub دسترسی ندارد)؛ اجراهای محلی روی PostgreSQL 16.15 و Redis 7.0.15 بوده‌اند.
 
