@@ -25,7 +25,7 @@
 | 7 | Compose config/up، health، endpointها | PASS | `compose-smoke`: migrate exit 0؛ db/redis/backend/worker `running healthy restarts=0`؛ beat `running` (بدون healthcheck)؛ `/health/live`/`ready` ⇒ 200؛ schema `openapi: 3.0.3`؛ لاگ بدون traceback/راز؛ `down` بدون حذف volume |
 | 8 | قطع و بازیابی واقعی Redis/DB | PASS | `compose-smoke` روی Redis 8.2.13/PG 17: `ready=503 live=200` بدون جزئیات اتصال؛ پس از start ⇒ `ready=200` |
 | 9 | Outbox: termination/recovery | PASS | تست‌های worker-واقعی (SIGKILL، lease، reclaim، worker قدیمی) در CI؛ mutation-verified |
-| 9b | Outbox: سقف crash (P-18) | PASS | 5 تست جدید در CI؛ mutation محلی: حذف سقف ⇒ 6 FAIL، `>` ⇒ 5 FAIL، حذف ownership guard ⇒ 2 FAIL |
+| 9b | Outbox: سقف crash (P-18) | PASS | 5 تابع تست جدید (7 مورد اجرا چون یکی parametrize است؛ تعداد کل 113 ← 120) در CI؛ mutation محلی: حذف سقف ⇒ 6 FAIL، `>` ⇒ 5 FAIL، حذف ownership guard ⇒ 2 FAIL |
 | 10 | pip-audit و gitleaks در CI | PASS | job `security`: `pip-audit --require-hashes --disable-pip -r requirements/dev.lock` = No known vulnerabilities (همان فرمان محلی هم)؛ gitleaks 8.30.1: `gitleaks.tgz: OK` سپس `no leaks found` |
 | 11 | همهٔ jobهای CI روی آخرین commit کد | PASS | 5/5 روی `92d1552` |
 | 12 | نسخهٔ پشتیبانی‌شدهٔ اجزا و pin | PASS | Python 3.13.18، Django 5.2.20 LTS، PostgreSQL 17.12، **Redis 8.2.13 LTS** (تا 2030-09-01 طبق مصوبه)، Actions با SHA کامل؛ جدول §4 |
@@ -52,8 +52,10 @@
 |---|---|---|---|
 | 44658903077 / 44803172877 | `4396020` / `a999f2c` | failure | `TemplateDoesNotExist` Swagger ⇒ `TEMPLATES` (F-07) |
 | 44804333366 | `4f1d79c` | failure | خطای طراحی تست lease (تست، نه سرویس) ⇒ اصلاح با اتصال مستقل |
+| 48776190571 | `d065baf` | success | اصلاح تست lease؛ 110 passed (PostgreSQL 17.12، Redis 8.4.10) |
 | 48942861153 | `a0a5cf5` | failure | ایمیج MinIO قابل pull نبود ⇒ P-19 |
 | 48943125739 | `ad7b600` | failure | `celery beat` `PermissionError` روی `/app` ⇒ schedule در `/tmp` |
+| 48943365486 | `1647809` | success | پس از رفع beat؛ پنج job (کد پیش از افزودن مرحلهٔ rollback و outage به CI) |
 | 48943646778 | `cb0070a` | success | کد نهایی دور قبل |
 | 48945864513 | `7f2ff2e` | success | workflow موقت verify |
 | 48946161306 | `67bc3cd` | cancelled | جایگزین شد (concurrency)؛ این commit یک E501 ruff داشت که من پیش از push ندیدم |
@@ -71,7 +73,12 @@
 | F-17 | Low | commit gitleaks امضا ندارد؛ فقط checksum همان release | **پذیرفته‌شده با قید**؛ ارتقای بعدی نیازمند تکرار بررسی |
 
 ## 3. یافته‌های ممیزی ایستا (دور قبل) — تاریخی
-شدت: Important = رفتار نادرست/ناامن قابل‌اثبات از روی کد؛ Medium؛ Low. ستون «شاهد» در دور اول نوشته شد؛ **وضعیت به‌روز (2026-12-12): همهٔ تست‌های integration/api نام‌برده در CI Run 48943646778 روی PostgreSQL 17.12 و Redis 8.4 اجرا و PASS شدند** (113 passed)؛ عبارت «NOT RUN» در این ستون تاریخی است.
+شدت: Important = رفتار نادرست/ناامن قابل‌اثبات از روی کد؛ Medium؛ Low. ستون «شاهد» در جدول زیر **تاریخی** است و وضعیت زمان ممیزی اولیهٔ ایستا (commit `4f1d79c`) را نشان می‌دهد؛ عبارت «NOT RUN» در آن ستون یعنی «در آن زمان اجرا نشده بود» و عمداً بازنویسی نشده است. وضعیت اجرای بعدی، فقط در سطح کل مجموعهٔ تست و با شواهد CI (PostgreSQL 17.12 و Python 3.13.18 در همهٔ اجراها):
+- Run 44804333366 روی `4f1d79c` (Redis 8.4.8): 109 passed، 1 failed — تست lease مربوط به F-02 شکست خورد؛ علت خطای طراحی خود تست بود (§1)؛ بقیهٔ تست‌های نام‌برده در همان اجرا PASS شدند.
+- Run 48776190571 روی `d065baf` (Redis 8.4.10): 110 passed — اولین اجرای کاملاً موفق پس از اصلاح تست.
+- Run 48943646778 روی `cb0070a` (Redis 8.4.10): 113 passed — کد نهایی دور قبل از مصوبات P-18..P-22.
+- **Run 48946174733 روی `92d1552` (Redis 8.2.13): 120 passed — تنها مبنای معیارهای پذیرش کد.** اجراهای قبلی تاریخی‌اند و جایگزین یا مکمل این مبنا نیستند.
+(نگاشت تک‌به‌تک هر تست به هر Run بررسی نشده؛ ادعا فقط در سطح نتیجهٔ کل مجموعه است.)
 
 | # | شدت | یافته | اصلاح | شاهد |
 |---|---|---|---|---|
