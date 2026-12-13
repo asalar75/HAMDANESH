@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-### Added — Phase 01 (در حال انجام؛ اعتبارسنجی محیط واقعی باقی‌مانده) — 2026-11-20
+### Added — Phase 01 [وضعیت در تاریخ 2026-11-20 / تاریخی؛ «در حال انجام» و «NOT RUN» آن زمان بعداً با شواهد CI تکمیل شد، به بخش‌های 2026-12-12 و 2026-12-13 بالاتر/پایین‌تر و `docs/reports/PHASE-01-REPORT.md` نگاه کنید] — 2026-11-20
 - `backend/`: اسکلت Django 5.2 LTS (`config/settings/{base,dev,test,prod}`)، `apps/common` (مدل پایه UUIDv4، `IdempotencyKey`، `OutboxEvent`، سرویس‌های idempotency/outbox، middleware `X-Request-ID`، قالب خطا، صفحه‌بندی cursor، `health/live|ready`، OpenAPI با drf-spectacular، فیلد مبلغ `TomanField`/`TomanAmountField` با قاعدهٔ `_toman`)، Celery (worker/beat، تسک outbox)، migrationهای `0001_extensions` و `0002`.
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
@@ -12,8 +12,8 @@
 ### Status — Phase 01 MERGED into main (2026-12-13)
 - PR #2 با روش Squash ادغام شد (2026-12-13T07:52:29Z)؛ commit ادغام `a1a89805f3e0ca2892805ac9d5fce9f888bf55c5`؛ CI push روی آن Run 49084063697 `success` (مربوط به commit ادغام؛ مبنای اعتبارسنجی کد همچنان Run 48946174733 روی `92d1552`). شاخهٔ `hamdanesh-phase-01` برای سابقه نگه داشته شد. Phase 02 هنوز شروع نشده و نیازمند دستور صریح مالک؛ P-17 و OQها باز.
 
-### Status — Phase 01 COMPLETE (2026-12-13)
-- Phase 01 با تأیید صریح مالک COMPLETE اعلام شد (شاخهٔ `hamdanesh-phase-01`؛ فقط پایهٔ Backend). مبنای اعتبارسنجی کد: `92d1552` / CI Run 48946174733؛ کامیت‌های بعدی فقط مستندات‌اند. ادغام نشده؛ P-17 و OQها باز؛ Phase 02 شروع نشده.
+### Status — Phase 01 COMPLETE (2026-12-13) [تاریخی: وضعیت همان زمان، پیش از ادغام؛ وضعیت جاری ادغام در بخش «MERGED into main» بالاتر است]
+- Phase 01 با تأیید صریح مالک COMPLETE اعلام شد (شاخهٔ `hamdanesh-phase-01`؛ فقط پایهٔ Backend). مبنای اعتبارسنجی کد: `92d1552` / CI Run 48946174733؛ کامیت‌های بعدی فقط مستندات‌اند. [تاریخی: در آن زمان ادغام نشده بود؛ بعداً ادغام شد] P-17 و OQها باز؛ Phase 02 شروع نشده.
 
 ### Changed — Phase 01 (اجرای مصوبات P-18..P-22، 2026-12-12)
 - Outbox: سقف `OUTBOX_MAX_ATTEMPTS` شامل crash worker (رخداد سمی ⇒ `failed` اتمیک، بدون حذف)؛ 5 تست واقعی جدید.
