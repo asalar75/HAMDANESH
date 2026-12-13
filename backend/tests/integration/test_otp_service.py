@@ -208,6 +208,44 @@ def test_resend_cooldown_is_enforced():
     assert exc.value.reason == "resend_cooldown" and 0 < exc.value.retry_after <= 60
 
 
+def test_concurrent_requests_for_one_phone_pass_the_cooldown_exactly_once():
+    def attempt():
+        try:
+            return otp.request_otp(phone_e164=PHONE, purpose="login", ip=IP)
+        except ratelimit.Limited as exc:
+            return exc
+
+    results = _run_threads(attempt, 12)
+    issued = [r for r in results if isinstance(r, otp.OtpIssued)]
+    assert len(results) == 12 and len(issued) == 1
+    assert all(r.reason == "resend_cooldown" for r in results if r not in issued)
+    assert OtpChallenge.objects.filter(phone_e164=PHONE).count() == 1
+    assert len(FakeOtpDelivery.sent) == 1
+
+
+def test_concurrent_requests_cannot_exceed_the_ip_cap(settings):
+    settings.OTP_RATE_IP_PER_HOUR = 3
+    phones = [f"+98912000{i:04d}" for i in range(10)]
+
+    def attempt(phone):
+        try:
+            return otp.request_otp(phone_e164=phone, purpose="login", ip=IP)
+        except ratelimit.Limited as exc:
+            return exc
+
+    it = iter(phones)
+    lock = threading.Lock()
+
+    def next_attempt():
+        with lock:
+            phone = next(it)
+        return attempt(phone)
+
+    results = _run_threads(next_attempt, 10)
+    assert sum(isinstance(r, otp.OtpIssued) for r in results) == 3
+    assert OtpChallenge.objects.count() == 3
+
+
 def test_daily_cap_per_phone(settings):
     settings.OTP_RATE_PHONE_PER_DAY = 3
     for _ in range(3):

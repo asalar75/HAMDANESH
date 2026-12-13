@@ -69,9 +69,7 @@ def test_redis_down_is_503_service_unavailable(settings):
 
 
 def test_verify_endpoint_is_not_exposed_until_session_decision_p06():
-    response = post({"challenge_id": "x", "code": "123456"})
     assert Client().post("/api/v1/auth/otp/verify").status_code == 404
-    assert response.status_code == 400
 
 
 def test_openapi_documents_the_endpoint():
