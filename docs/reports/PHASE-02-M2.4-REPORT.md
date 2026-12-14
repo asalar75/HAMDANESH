@@ -47,7 +47,7 @@
 
 ## 7. CI
 - اجرای قبلی (پیش از دستور ناظر و P-23..P-25): Run 49196879018 / 49196872160 روی `d333278` — ۵/۵ job، 344 passed. **شواهد نهایی نیست.** `compose-smoke` در دو Run مستنداتی `35891a0` به‌علت `curl | head` با pipefail شکست خورد (اشکال زیرساختی، اصلاح‌شده جداگانه در PR #9 → `main` `d2cb07f`).
-- CI روی HEAD نهایی پس از push ثبت می‌شود.
+- **آخرین اعتبارسنجی CI کد (پس از P-23..P-25):** Run **49229712164** (pull_request) و 49229706156 (push) روی `72cf343e227b0ebbd47acdd9344cc1e8814ffd47`؛ هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ job تست: **370 passed, 1 warning** روی PostgreSQL 17.12؛ `compose-smoke` روی هر دو event سبز (با اصلاح PR #9 در `main`). commitهای بعدی فقط مستنداتی‌اند و بازاعتبارسنجی کد نیستند. PR #8 باز/Draft و ادغام‌نشده؛ Phase 02 COMPLETE نیست.
 
 ## 8. فایل‌ها
 جدید: `backend/apps/rbac/**` (شامل migration `0002`)، `tests/{rbac_helpers.py, api/rbac_urls.py, api/test_rbac_api.py, integration/test_rbac_seed_schema.py, integration/test_rbac_access.py, integration/test_rbac_login_atomic.py}`، این گزارش. تغییر: `config/settings/base.py` (+`apps.rbac`)، `pyproject.toml` (3 قرارداد)، `identity/api/{views,serializers}.py` (roles)، `identity/services/otp.py` (hook نقش پیش‌فرض)، `docs/{DATABASE,API,SECURITY,DECISIONS}.md`، `CHANGELOG.md`، `NEXT.md`.
