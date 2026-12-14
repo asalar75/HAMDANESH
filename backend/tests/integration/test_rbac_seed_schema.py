@@ -212,3 +212,16 @@ def test_expired_status_is_historical_has_no_approver_and_frees_the_pending_slot
         _req(a, b, approved_by=make_user(), status="expired")  # expired never has an approver
     fresh = _req(make_user(), b)  # a new pending for the same target/role/action is allowed
     assert old.id != fresh.id
+
+
+def test_model_state_matches_migrations_and_includes_the_expired_status():
+    """Guards against model/migration drift (review: stale `_CHANGE_STATUSES`)."""
+    from django.core.management import call_command
+
+    from apps.rbac.models import RoleChangeRequest
+
+    assert RoleChangeRequest.Status.ALL == ("pending", "executed", "expired")
+    assert RoleChangeRequest.Status.EXPIRED in RoleChangeRequest.Status.ALL
+    check = {c.name: c for c in RoleChangeRequest._meta.constraints}["ck_rbac_change_status"]
+    assert set(dict(check.condition.children)["status__in"]) == set(RoleChangeRequest.Status.ALL)
+    call_command("makemigrations", "--check", "--dry-run", verbosity=0)  # raises on drift
