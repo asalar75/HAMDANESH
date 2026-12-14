@@ -46,7 +46,7 @@
 **Mutation محلی (همه fail ایجاد کردند):** لغوشده هنوز معتبر (1)، نادیده‌گرفتن scope (1)، حذف رد خوداعطایی (1)، حذف بررسی مجوز assign (1)، انتساب سیستمی نقش ممتاز (1)، حذف IDOR در `roles_of` (1)، نقش لغوشده در `active_role_codes` (1)، حذف بررسی مجوز revoke (1).
 
 ## 7. CI
-(پس از push تکمیل می‌شود.)
+Run **49196879018** (pull_request) و 49196872160 (push) روی `d333278432b4a574facc0e2a0cf50b882c07a35e` (کد/تست M2.4): هر پنج job (`lint`، `test`، `docker`، `security`، `compose-smoke`) `success`؛ job تست: `collected 344 items`، **344 passed, 1 warning** روی PostgreSQL 17.12. کامیت‌های بعدی این شاخه (در صورت وجود) فقط مستنداتی‌اند و بازاعتبارسنجی کد نیستند. PR #8 باز و ادغام‌نشده؛ Phase 02 COMPLETE نیست.
 
 ## 8. فایل‌ها
 جدید: `backend/apps/rbac/**`، `tests/{rbac_helpers.py, api/rbac_urls.py, api/test_rbac_api.py, integration/test_rbac_seed_schema.py, integration/test_rbac_access.py}`، این گزارش. تغییر: `config/settings/base.py` (+`apps.rbac`)، `pyproject.toml` (3 قرارداد)، `identity/api/{views,serializers}.py` (roles)، `docs/{DATABASE,API,SECURITY,DECISIONS}.md`، `CHANGELOG.md`، `NEXT.md`.
