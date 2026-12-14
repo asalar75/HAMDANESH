@@ -192,8 +192,8 @@ def assign_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
 def assign_role_as_system(*, target_user_id, role_code: str, reason: str) -> GrantResult:
     """Explicit, logged system grant (``granted_by`` NULL). Never for a privileged role.
 
-    Not reachable from any endpoint: it exists for server-side flows that the owner approves
-    (e.g. default ``client`` on sign-up is an OPEN QUESTION and is NOT wired in M2.4).
+    Not reachable from any endpoint. ``ensure_default_client_role`` (P-23, run on every OTP login)
+    is the only M2.4 caller; other server-side flows need their own owner approval.
     """
     target = _as_uuid(target_user_id)
     if target is None or not reason or not reason.strip():
@@ -296,6 +296,15 @@ def request_privileged_change(
     now = timezone.now()
     try:
         with transaction.atomic():
+            # A pending request whose TTL passed is closed (kept as history) so that it can
+            # neither be approved nor block a fresh request for the same change.
+            RoleChangeRequest.objects.filter(
+                target_user_id=target,
+                role=role,
+                action=action,
+                status=RoleChangeRequest.Status.PENDING,
+                expires_at__lte=now,
+            ).update(status=RoleChangeRequest.Status.EXPIRED, decided_at=now)
             req = RoleChangeRequest.objects.create(
                 action=action,
                 target_user_id=target,
@@ -304,9 +313,16 @@ def request_privileged_change(
                 requested_at=now,
                 expires_at=now + timedelta(seconds=catalog.PRIVILEGED_CHANGE_TTL_SECONDS),
             )
-    except IntegrityError:
+    except IntegrityError as exc:
+        # Only the "one live pending request" uniqueness means idempotency; anything else is a bug.
+        constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+        if constraint != "uq_rbac_change_pending":
+            raise
         existing = RoleChangeRequest.objects.get(
-            target_user_id=target, role=role, action=action, status="pending"
+            target_user_id=target,
+            role=role,
+            action=action,
+            status=RoleChangeRequest.Status.PENDING,
         )
         return ChangeRequestResult(existing.id, False)
     _event("privileged_change_requested", actor=actor, target=target, role=role.code, action=action)

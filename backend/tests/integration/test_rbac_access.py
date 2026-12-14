@@ -3,6 +3,7 @@
 import logging
 import threading
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.db import connections
@@ -510,3 +511,81 @@ def test_concurrent_default_assignment_creates_exactly_one_grant():
     assert not [r for r in results if isinstance(r, Exception)], results
     assert results.count(True) == 1
     assert UserRole.objects.filter(user=user, role__code="client").count() == 1
+
+
+# ---- expired requests (review blocker) ----
+def test_expired_pending_request_is_closed_and_a_fresh_request_can_be_made():
+    from apps.rbac.models import RoleChangeRequest
+
+    a1, a2, target = _admin(), _admin(), make_user()
+    first = _request(a1, target)
+    RoleChangeRequest.objects.filter(id=first.request_id).update(
+        expires_at=timezone.now() - timedelta(seconds=1)
+    )
+    second = _request(a1, target)  # same target/role/action after the TTL
+    assert second.created and second.request_id != first.request_id
+    old = RoleChangeRequest.objects.get(id=first.request_id)
+    assert old.status == "expired" and old.decided_at is not None and old.approved_by_id is None
+    with pytest.raises(access.InvalidChangeRequest):  # the stale one can never run
+        access.approve_privileged_change(approver_id=a2.id, request_id=first.request_id)
+    assert "verifier" not in access.active_role_codes(target.id)
+    access.approve_privileged_change(approver_id=a2.id, request_id=second.request_id)
+    assert access.active_role_codes(target.id) == ["verifier"]
+    assert RoleChangeRequest.objects.filter(target_user=target).count() == 2  # history kept
+
+
+def test_a_live_pending_request_is_not_closed_by_a_new_request_and_stays_idempotent():
+    from apps.rbac.models import RoleChangeRequest
+
+    a1, target = _admin(), make_user()
+    first = _request(a1, target)
+    again = _request(a1, target)
+    assert not again.created and again.request_id == first.request_id
+    assert RoleChangeRequest.objects.get(id=first.request_id).status == "pending"
+
+
+def test_only_the_pending_uniqueness_is_treated_as_idempotency(monkeypatch):
+    from django.db import IntegrityError
+
+    from apps.rbac.models import RoleChangeRequest
+
+    a1, target = _admin(), make_user()
+
+    def other_integrity_error(**kwargs):
+        raise IntegrityError("some other integrity problem")
+
+    monkeypatch.setattr(RoleChangeRequest.objects, "create", other_integrity_error)
+    with pytest.raises(IntegrityError):
+        _request(a1, target)  # must NOT be swallowed as "request already exists"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_requests_after_expiry_create_exactly_one_new_pending():
+    from apps.rbac.models import RoleChangeRequest
+
+    seed()
+    a1, a2, target = _admin(), _admin(), make_user()
+    first = _request(a1, target)
+    RoleChangeRequest.objects.filter(id=first.request_id).update(
+        expires_at=timezone.now() - timedelta(seconds=1)
+    )
+    results, barrier = [], threading.Barrier(2)
+
+    def worker(actor):
+        try:
+            barrier.wait(10)
+            results.append(_request(actor, target))
+        except Exception as exc:
+            results.append(exc)
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=worker, args=(a,)) for a in (a1, a2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert not [r for r in results if isinstance(r, Exception)], results
+    assert len({r.request_id for r in results}) == 1 and sum(r.created for r in results) == 1
+    live = RoleChangeRequest.objects.filter(target_user=target, status="pending")
+    assert live.count() == 1 and live.get().id != first.request_id

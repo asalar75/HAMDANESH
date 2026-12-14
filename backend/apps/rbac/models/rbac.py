@@ -8,7 +8,7 @@ from django.db.models.functions import Coalesce
 _SCOPES = ("platform", "organization")
 _NIL_UUID = uuid.UUID(int=0)
 _ACTIONS = ("grant", "revoke")
-_CHANGE_STATUSES = ("pending", "executed")
+_CHANGE_STATUSES = ("pending", "executed", "expired")
 
 
 class Role(models.Model):
@@ -117,6 +117,7 @@ class RoleChangeRequest(models.Model):
     class Status:
         PENDING = "pending"
         EXECUTED = "executed"
+        EXPIRED = "expired"  # historical: a pending request whose TTL passed (frees the UQ)
         ALL = _CHANGE_STATUSES
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -131,7 +132,7 @@ class RoleChangeRequest(models.Model):
     approved_by = models.ForeignKey(
         "identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
-    status = models.CharField(max_length=8, default=Status.PENDING)
+    status = models.CharField(max_length=8, default=Status.PENDING)  # pending|executed|expired
     requested_at = models.DateTimeField()
     expires_at = models.DateTimeField()
     decided_at = models.DateTimeField(null=True, blank=True)
@@ -159,7 +160,7 @@ class RoleChangeRequest(models.Model):
                 name="ck_rbac_change_approver_distinct",
             ),
             models.CheckConstraint(
-                condition=models.Q(status="pending", approved_by__isnull=True)
+                condition=models.Q(status__in=["pending", "expired"], approved_by__isnull=True)
                 | models.Q(status="executed", approved_by__isnull=False),
                 name="ck_rbac_change_status_approver",
             ),

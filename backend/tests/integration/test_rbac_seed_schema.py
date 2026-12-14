@@ -202,3 +202,13 @@ def test_change_request_status_and_approver_must_agree_and_pending_is_unique():
     _req(a, b)
     with pytest.raises(IntegrityError), transaction.atomic():
         _req(make_user(), b)  # a second PENDING grant for the same target/role
+
+
+def test_expired_status_is_historical_has_no_approver_and_frees_the_pending_slot():
+    seed()
+    a, b = make_user(), make_user()
+    old = _req(a, b, status="expired")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _req(a, b, approved_by=make_user(), status="expired")  # expired never has an approver
+    fresh = _req(make_user(), b)  # a new pending for the same target/role/action is allowed
+    assert old.id != fresh.id
