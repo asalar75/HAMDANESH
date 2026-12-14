@@ -7,6 +7,8 @@ from django.db.models.functions import Coalesce
 
 _SCOPES = ("platform", "organization")
 _NIL_UUID = uuid.UUID(int=0)
+_ACTIONS = ("grant", "revoke")
+_CHANGE_STATUSES = ("pending", "executed")
 
 
 class Role(models.Model):
@@ -98,3 +100,75 @@ class UserRole(models.Model):
             ),
         ]
         indexes = [models.Index(fields=["user"], name="ix_rbac_user_roles_user")]
+
+
+class RoleChangeRequest(models.Model):
+    """Two-person control for PRIVILEGED roles (P-24): requester, approver and target are distinct.
+
+    The approver is never taken from caller-supplied input: ``approved_by`` is the authenticated
+    caller of ``approve_privileged_change``. Rows are kept (history); no endpoint exists yet.
+    """
+
+    class Action:
+        GRANT = "grant"
+        REVOKE = "revoke"
+        ALL = _ACTIONS
+
+    class Status:
+        PENDING = "pending"
+        EXECUTED = "executed"
+        ALL = _CHANGE_STATUSES
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    action = models.CharField(max_length=8)
+    target_user = models.ForeignKey(
+        "identity.User", on_delete=models.PROTECT, related_name="role_change_targets"
+    )
+    role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="+")
+    requested_by = models.ForeignKey(
+        "identity.User", on_delete=models.PROTECT, related_name="role_change_requests"
+    )
+    approved_by = models.ForeignKey(
+        "identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    status = models.CharField(max_length=8, default=Status.PENDING)
+    requested_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "rbac_role_change_requests"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(action__in=list(_ACTIONS)), name="ck_rbac_change_action"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=list(_CHANGE_STATUSES)), name="ck_rbac_change_status"
+            ),
+            # requester != target; approver != requester and != target (DB-level backstop).
+            models.CheckConstraint(
+                condition=~models.Q(requested_by=models.F("target_user")),
+                name="ck_rbac_change_requester_not_target",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(approved_by__isnull=True)
+                | (
+                    ~models.Q(approved_by=models.F("requested_by"))
+                    & ~models.Q(approved_by=models.F("target_user"))
+                ),
+                name="ck_rbac_change_approver_distinct",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status="pending", approved_by__isnull=True)
+                | models.Q(status="executed", approved_by__isnull=False),
+                name="ck_rbac_change_status_approver",
+            ),
+            models.UniqueConstraint(
+                "target_user",
+                "role",
+                "action",
+                condition=models.Q(status="pending"),
+                name="uq_rbac_change_pending",
+            ),
+        ]
+        indexes = [models.Index(fields=["status", "expires_at"], name="ix_rbac_change_status")]

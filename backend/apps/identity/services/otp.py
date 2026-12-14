@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.identity.models import OtpChallenge, User
+from apps.rbac.services import access as rbac_access
 
 from . import ratelimit
 from .delivery import OtpDeliveryUnavailable, get_delivery
@@ -160,4 +161,5 @@ def _login_user(phone: str, now) -> tuple[VerifiedPhone, bool]:
         user.phone_verified_at = now
         update.append("phone_verified_at")
     user.save(update_fields=update)
+    rbac_access.ensure_default_client_role(user.id)  # P-23: default role, repaired on every login
     return VerifiedPhone(user.id, created), False

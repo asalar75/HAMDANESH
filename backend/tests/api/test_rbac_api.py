@@ -8,6 +8,7 @@ from django.test import Client, override_settings
 from apps.identity.models import User
 from apps.identity.services import sessions
 from apps.rbac.models import UserRole
+from apps.rbac.services import access
 from tests.api.test_auth_session_api import BASE, do_login, post
 from tests.rbac_helpers import grant_direct, make_actor, make_user, seed
 
@@ -30,16 +31,19 @@ def auth(token):
 
 
 # ---------------------------------------------------------------- roles in the login response
-def test_new_user_gets_no_role_automatically_and_no_user_grant_is_created():
+def test_new_user_gets_the_default_client_role_exactly_once():
     data = do_login()
-    assert data["user"]["is_new"] is True and data["user"]["roles"] == []
-    assert UserRole.objects.count() == 0  # default `client` is an OPEN QUESTION, not wired
+    assert data["user"]["is_new"] is True and data["user"]["roles"] == ["client"]
+    row = UserRole.objects.get()
+    assert row.role.code == "client" and row.granted_by_id is None  # explicit system grant
+    again = do_login()
+    assert again["user"]["is_new"] is False and again["user"]["roles"] == ["client"]
+    assert UserRole.objects.count() == 1  # a second login does not duplicate
 
 
 def test_login_returns_only_the_users_active_roles():
     do_login("+989121110001")
     user = User.objects.get(phone_e164="+989121110001")
-    grant_direct(user, "client")
     grant_direct(user, "expert", revoked=True)
     grant_direct(user, "verifier")
     data = do_login("+989121110001")
@@ -47,13 +51,18 @@ def test_login_returns_only_the_users_active_roles():
     assert data["user"]["roles"] == ["client", "verifier"]  # revoked `expert` is absent
 
 
-def test_revoked_role_disappears_from_the_next_login():
+def test_login_repairs_a_missing_initial_client_grant():
+    do_login("+989121110006")
+    UserRole.objects.all().delete()  # simulate an incomplete initial assignment
+    assert do_login("+989121110006")["user"]["roles"] == ["client"]
+
+
+def test_revoked_client_role_is_not_regranted_by_a_later_login():
     do_login("+989121110002")
-    user = User.objects.get(phone_e164="+989121110002")
-    grant = grant_direct(user, "client")
-    assert do_login("+989121110002")["user"]["roles"] == ["client"]
-    UserRole.objects.filter(id=grant.id).update(revoked_at=grant.granted_at)
+    UserRole.objects.update(revoked_at=UserRole.objects.get().granted_at)
     assert do_login("+989121110002")["user"]["roles"] == []
+    assert do_login("+989121110002")["user"]["roles"] == []
+    assert UserRole.objects.count() == 1
 
 
 def test_roles_of_one_user_never_leak_into_another_users_login():
@@ -61,7 +70,24 @@ def test_roles_of_one_user_never_leak_into_another_users_login():
     admin_like = User.objects.get(phone_e164="+989121110003")
     grant_direct(admin_like, "super_admin")
     data = do_login("+989121110004")
-    assert data["user"]["roles"] == []
+    assert data["user"]["roles"] == ["client"]  # only its own default role
+
+
+def test_restricted_account_gets_no_default_role_and_no_session():
+    do_login("+989121110007")
+    UserRole.objects.all().delete()
+    User.objects.update(status="suspended")
+    from apps.identity.services import ratelimit
+    from apps.identity.services.delivery import FakeOtpDelivery
+
+    for key in ratelimit._client().scan_iter("otp:cool:*"):
+        ratelimit._client().delete(key)
+    challenge = post("/otp/request", {"phone": "+989121110007"}).json()["data"]["challenge_id"]
+    response = post(
+        "/otp/verify",
+        {"challenge_id": challenge, "code": FakeOtpDelivery.last_code("+989121110007")},
+    )
+    assert response.status_code == 403 and UserRole.objects.count() == 0
 
 
 # ---------------------------------------------------------------- no self-assignment path
@@ -83,9 +109,12 @@ def test_verify_ignores_role_fields_supplied_by_the_client(field):
         content_type="application/json",
     )
     assert response.status_code == 200
-    assert response.json()["data"]["user"]["roles"] == []
+    assert response.json()["data"]["user"]["roles"] == ["client"]  # never what the client sent
     user = User.objects.get(phone_e164=phone)
-    assert user.is_staff is False and UserRole.objects.filter(user=user).count() == 0
+    assert user.is_staff is False
+    assert list(UserRole.objects.filter(user=user).values_list("role__code", flat=True)) == [
+        "client"
+    ]
 
 
 def test_openapi_exposes_no_role_mutation_endpoint():
@@ -146,19 +175,21 @@ def test_service_layer_refuses_even_when_the_view_only_checks_authentication():
 
 
 @URLS
-def test_authorised_actor_can_grant_through_the_service_but_not_to_self_privileged():
+def test_authorised_actor_can_grant_non_privileged_but_privileged_needs_approval():
     admin, target = make_actor(["rbac.role.grant"]), make_user()
     ok = Client().post(
         "/api/v1/test/rbac/assign",
-        data=json.dumps({"target": str(target.id), "role": "verifier"}),
+        data=json.dumps({"target": str(target.id), "role": "expert"}),
         content_type="application/json",
         headers=auth(token_for(admin)),
     )
     assert ok.status_code == 200
-    me = Client().post(
-        "/api/v1/test/rbac/assign",
-        data=json.dumps({"target": str(admin.id), "role": "super_admin"}),
-        content_type="application/json",
-        headers=auth(token_for(admin)),
-    )
-    assert me.status_code == 403
+    for who in (admin, target):  # self-elevation and a privileged grant to someone else
+        denied = Client().post(
+            "/api/v1/test/rbac/assign",
+            data=json.dumps({"target": str(who.id), "role": "super_admin"}),
+            content_type="application/json",
+            headers=auth(token_for(admin)),
+        )
+        assert denied.status_code == 403
+    assert "super_admin" not in access.active_role_codes(admin.id)

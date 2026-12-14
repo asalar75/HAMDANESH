@@ -73,9 +73,12 @@ def test_seeded_grants_follow_the_catalog_and_no_role_has_implicit_super_powers(
     expected = set(catalog.ROLE_PERMISSION_GRANTS)
     actual = set(RolePermission.objects.values_list("role__code", "permission__code"))
     assert actual == expected
-    # Least privilege: super_admin / finance_admin carry no wildcard or bypass.
+    # P-24: ONLY super_admin holds the three role-management permissions; no wildcard/bypass.
+    assert actual == {
+        ("super_admin", p) for p in ("rbac.role.read", "rbac.role.grant", "rbac.role.revoke")
+    }
     assert not RolePermission.objects.filter(permission__code__contains="*").exists()
-    assert not RolePermission.objects.filter(role__code="super_admin").exists()
+    assert not RolePermission.objects.exclude(role__code="super_admin").exists()
 
 
 def test_catalog_is_valid_and_has_no_wildcards():
@@ -153,3 +156,49 @@ def test_revoke_cannot_precede_grant():
             granted_at=timezone.now(),
             revoked_at=timezone.now() - timedelta(days=1),
         )
+
+
+# ---------------------------------------------------------------- role change requests (P-24)
+def _req(requested_by, target, approved_by=None, status="pending", action="grant"):
+    from apps.rbac.models import RoleChangeRequest
+
+    now = timezone.now()
+    return RoleChangeRequest.objects.create(
+        action=action,
+        target_user=target,
+        role=Role.objects.get(code="verifier"),
+        requested_by=requested_by,
+        approved_by=approved_by,
+        status=status,
+        requested_at=now,
+        expires_at=now + timedelta(hours=1),
+    )
+
+
+def test_change_request_db_rejects_requester_equal_target():
+    seed()
+    a = make_user()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _req(a, a)
+
+
+def test_change_request_db_rejects_approver_equal_requester_or_target():
+    seed()
+    a, b = make_user(), make_user()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _req(a, b, approved_by=a, status="executed")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _req(a, b, approved_by=b, status="executed")
+    _req(a, b, approved_by=make_user(), status="executed")  # three distinct users: fine
+
+
+def test_change_request_status_and_approver_must_agree_and_pending_is_unique():
+    seed()
+    a, b = make_user(), make_user()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _req(a, b, approved_by=make_user(), status="pending")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _req(a, b, status="executed")
+    _req(a, b)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _req(make_user(), b)  # a second PENDING grant for the same target/role

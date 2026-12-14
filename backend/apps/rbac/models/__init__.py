@@ -1,3 +1,3 @@
-from .rbac import Permission, Role, RolePermission, UserRole
+from .rbac import Permission, Role, RoleChangeRequest, RolePermission, UserRole
 
-__all__ = ["Permission", "Role", "RolePermission", "UserRole"]
+__all__ = ["Permission", "Role", "RoleChangeRequest", "RolePermission", "UserRole"]

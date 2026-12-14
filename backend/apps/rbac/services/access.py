@@ -10,13 +10,14 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.apps import apps
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.rbac.models import Role, UserRole
+from apps.rbac.models import Role, RoleChangeRequest, UserRole
 
 from . import catalog
 
@@ -45,6 +46,26 @@ class UnknownUser(RbacError):
 
 class InvalidScope(RbacError):
     code = "invalid_scope"
+
+
+class ApprovalRequired(RbacError):
+    """Privileged roles change only through request_privileged_change + a distinct approver."""
+
+    code = "approval_required"
+
+
+class NotPrivilegedRole(RbacError):
+    code = "not_privileged_role"
+
+
+class NoChange(RbacError):
+    code = "no_change"
+
+
+class InvalidChangeRequest(RbacError):
+    """Unknown, already executed or expired request (one indistinguishable error)."""
+
+    code = "invalid_change_request"
 
 
 @dataclass(frozen=True)
@@ -156,9 +177,10 @@ def assign_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
         raise AccessDenied()
     role = _role(role_code)
     _check_scope(role, organization_id)
-    if role.code in catalog.PRIVILEGED_ROLE_CODES and actor == target:
-        _event("privileged_self_grant_denied", actor=actor, role=role.code)
-        raise AccessDenied()  # no one may grant themselves a privileged role
+    if role.code in catalog.PRIVILEGED_ROLE_CODES:
+        # P-24: never a single-actor grant (this also makes self-elevation impossible).
+        _event("privileged_direct_grant_denied", actor=actor, target=target, role=role.code)
+        raise ApprovalRequired(role.code)
     result = _create_grant(
         target=target, role=role, organization_id=organization_id, granted_by=actor
     )
@@ -193,6 +215,9 @@ def revoke_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
     if actor is None or target is None or not has_permission(actor, REVOKE):
         _event("role_revoke_denied", actor=actor_id, target=target_user_id, role=role_code)
         raise AccessDenied()
+    if role_code in catalog.PRIVILEGED_ROLE_CODES:
+        _event("privileged_direct_revoke_denied", actor=actor, target=target, role=role_code)
+        raise ApprovalRequired(role_code)
     updated = UserRole.objects.filter(
         user_id=target,
         role__code=role_code,
@@ -202,3 +227,149 @@ def revoke_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
     if updated:
         _event("role_revoked", actor=actor, target=target, role=role_code)
     return updated == 1
+
+
+# ------------------------------------------------------------------ default client role (P-23)
+def ensure_default_client_role(user_id) -> bool:
+    """Give a user the ``client`` role at login unless they ever had it (P-23, option A).
+
+    Atomic and idempotent: concurrent calls create at most one grant (partial unique index);
+    a login repairs an incomplete initial assignment; if a ``client`` grant EXISTS in any state
+    (active or previously revoked) nothing is granted again, so a revocation is never undone.
+    Returns True only when a grant was created. Never raises for a missing/unseeded role: login
+    must keep working, the problem is logged loudly and permissions stay fail-closed.
+    """
+    uid = _as_uuid(user_id)
+    if uid is None:
+        return False
+    role = Role.objects.filter(code="client").first()
+    if role is None:
+        logger.error("rbac_default_role_missing role=client (run `manage.py seed_rbac`)")
+        return False
+    if UserRole.objects.filter(user_id=uid, role=role, organization_id__isnull=True).exists():
+        return False  # active, or revoked earlier: do not (re)grant
+    result = _create_grant(target=uid, role=role, organization_id=None, granted_by=None)
+    if result.created:
+        _event("role_granted_system", target=uid, role="client", reason="default_on_login")
+    return result.created
+
+
+# ------------------------------------------------------------------ privileged roles (P-24)
+@dataclass(frozen=True)
+class ChangeRequestResult:
+    request_id: uuid.UUID
+    created: bool
+
+
+def _holds_active(target: uuid.UUID, role: Role) -> bool:
+    return UserRole.objects.filter(
+        user_id=target, role=role, organization_id__isnull=True, revoked_at__isnull=True
+    ).exists()
+
+
+def request_privileged_change(
+    *, actor_id, target_user_id, role_code: str, action: str
+) -> ChangeRequestResult:
+    """Step 1 of two-person control: an authorised actor asks to grant/revoke a privileged role.
+
+    Nothing changes until a DIFFERENT authorised user approves (step 2). The actor may not
+    target themselves. Idempotent while a request for the same change is pending.
+    """
+    actor, target = _as_uuid(actor_id), _as_uuid(target_user_id)
+    if action not in RoleChangeRequest.Action.ALL:
+        raise InvalidChangeRequest(action)
+    needed = GRANT if action == RoleChangeRequest.Action.GRANT else REVOKE
+    if actor is None or target is None or not has_permission(actor, needed):
+        _event("privileged_change_request_denied", actor=actor_id, target=target_user_id)
+        raise AccessDenied()
+    if actor == target:
+        _event("privileged_self_elevation_denied", actor=actor, role=role_code, action=action)
+        raise AccessDenied()
+    role = _role(role_code)
+    if role.code not in catalog.PRIVILEGED_ROLE_CODES:
+        raise NotPrivilegedRole(role.code)
+    if not apps.get_model("identity", "User").objects.filter(id=target).exists():
+        raise UnknownUser(str(target))
+    held = _holds_active(target, role)
+    if (action == RoleChangeRequest.Action.GRANT) == held:
+        raise NoChange(f"{action} {role.code}")  # grant of a held role / revoke of a missing one
+    now = timezone.now()
+    try:
+        with transaction.atomic():
+            req = RoleChangeRequest.objects.create(
+                action=action,
+                target_user_id=target,
+                role=role,
+                requested_by_id=actor,
+                requested_at=now,
+                expires_at=now + timedelta(seconds=catalog.PRIVILEGED_CHANGE_TTL_SECONDS),
+            )
+    except IntegrityError:
+        existing = RoleChangeRequest.objects.get(
+            target_user_id=target, role=role, action=action, status="pending"
+        )
+        return ChangeRequestResult(existing.id, False)
+    _event("privileged_change_requested", actor=actor, target=target, role=role.code, action=action)
+    return ChangeRequestResult(req.id, True)
+
+
+def approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
+    """Step 2: a distinct authorised approver executes the pending change atomically.
+
+    The approver is the AUTHENTICATED caller (``approver_id``), never a field of the request.
+    Requester, approver and target must be pairwise distinct; both requester and approver must
+    still hold the permission now. Returns the id of the affected user-role row.
+    """
+    approver, rid = _as_uuid(approver_id), _as_uuid(request_id)
+    if approver is None or rid is None:
+        raise AccessDenied()
+    now = timezone.now()
+    with transaction.atomic():
+        req = (
+            RoleChangeRequest.objects.select_for_update()
+            .select_related("role")
+            .filter(id=rid)
+            .first()
+        )
+        if req is None or req.status != RoleChangeRequest.Status.PENDING or req.expires_at <= now:
+            raise InvalidChangeRequest()
+        needed = GRANT if req.action == RoleChangeRequest.Action.GRANT else REVOKE
+        if approver in (req.requested_by_id, req.target_user_id):
+            _event("privileged_approval_denied", approver=approver, request=rid, why="not_distinct")
+            raise AccessDenied()
+        if not has_permission(approver, needed) or not has_permission(req.requested_by_id, needed):
+            _event(
+                "privileged_approval_denied", approver=approver, request=rid, why="no_permission"
+            )
+            raise AccessDenied()
+        if req.action == RoleChangeRequest.Action.GRANT:
+            row_id = _create_grant(
+                target=req.target_user_id,
+                role=req.role,
+                organization_id=None,
+                granted_by=req.requested_by_id,
+            ).grant_id
+        else:
+            row = UserRole.objects.filter(
+                user_id=req.target_user_id,
+                role=req.role,
+                organization_id__isnull=True,
+                revoked_at__isnull=True,
+            ).first()
+            if row is None:
+                raise NoChange("revoke of a role that is not active")
+            UserRole.objects.filter(id=row.id).update(revoked_at=now)
+            row_id = row.id
+        req.status = RoleChangeRequest.Status.EXECUTED
+        req.approved_by_id = approver
+        req.decided_at = now
+        req.save(update_fields=["status", "approved_by", "decided_at"])
+    _event(
+        "privileged_change_executed",
+        requested_by=req.requested_by_id,
+        approved_by=approver,
+        target=req.target_user_id,
+        role=req.role.code,
+        action=req.action,
+    )
+    return row_id

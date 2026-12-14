@@ -41,10 +41,15 @@ PERMISSIONS: dict[str, str] = {
     "rbac.role.revoke": "لغو نقش کاربر",
 }
 
-# (role_code, permission_code). INTENTIONALLY EMPTY: the docs do not say which role holds the
-# role-management permissions (see PHASE-02-M2.4-REPORT.md, open question Q-2); nothing is
-# granted "because of the name" of a role (e.g. super_admin has no implicit bypass).
-ROLE_PERMISSION_GRANTS: tuple[tuple[str, str], ...] = ()
+# (role_code, permission_code). Owner decision P-24 (2026-12-14): ONLY super_admin holds the three
+# role-management permissions. Nothing else is granted; super_admin has no wildcard or bypass,
+# and privileged-role changes additionally need a second, distinct approver (services.access).
+ROLE_PERMISSION_GRANTS: tuple[tuple[str, str], ...] = (
+    ("super_admin", "rbac.role.read"),
+    ("super_admin", "rbac.role.grant"),
+    ("super_admin", "rbac.role.revoke"),
+)
+PRIVILEGED_CHANGE_TTL_SECONDS = 24 * 3600  # a pending two-person request expires after 24 h
 
 
 def validate_catalog() -> None:
