@@ -46,7 +46,7 @@ class VerifiedUserSerializer(serializers.Serializer):
         child=serializers.CharField(),
         help_text=(
             "کدهای نقش‌های فعال کاربر (rbac)؛ نقش لغوشده نمی‌آید. "
-            "نقش خودکار برای کاربر جدید داده نمی‌شود."
+            "کاربر جدید پس از تأیید OTP به‌طور پیش‌فرض نقش client می‌گیرد."
         ),
     )
 
