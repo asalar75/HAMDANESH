@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "apps.common",
     "apps.identity",
+    "apps.rbac",
 ]
 
 MIDDLEWARE = [

@@ -224,6 +224,8 @@ UQ: `(user_id, document_type, document_version)`.
 | revoked_at | timestamptz NULL | |
 UQ: `(user_id, role_id, COALESCE(organization_id, '00000000-0000-0000-0000-000000000000')) WHERE revoked_at IS NULL`. ایندکس: `(user_id)`.
 
+**پیاده‌سازی M2.4 (`apps/rbac`):** جدول‌ها و constraintها مطابق بالا ساخته شد (migration `rbac.0001`، reversible؛ PK مرکب `rbac_role_permissions` با `CompositePrimaryKey`؛ UQ جزئی `uq_rbac_user_role_active` با `COALESCE`؛ CHECK روی `scope` و CHECK `revoked_at >= granted_at`). **انحراف مستند:** `organization_id` ستون `uuid NULL` **بدون FK** است، چون `organizations_organizations` هنوز وجود ندارد و ساخت آن در M2.4 ممنوع است؛ FK پس از ایجاد ماژول سازمان‌ها اضافه می‌شود (P-25). `granted_by` NULL یعنی انتساب سیستمی صریح و لاگ‌شده (هرگز شناسهٔ ساختگی). لغو فقط با `revoked_at`؛ هیچ ردیفی حذف نمی‌شود (FKها `PROTECT`). Seed: `python manage.py seed_rbac` (یا `services.seed.seed_catalog()`)؛ idempotent و اتمیک، فقط ردیف مفقود می‌سازد و ردیف موجود را تغییر/حذف نمی‌کند؛ کاربر یا انتساب به کاربر نمی‌سازد. نقش‌های seedشده: `client`، `expert`، `verifier`، `finance_admin`، `super_admin` (همه `platform`)؛ `org_admin`، `moderator`، `support_agent` عمداً seed نمی‌شوند. مجوزهای seedشده: `rbac.role.read|grant|revoke`؛ **هیچ role↔permission پیش‌فرضی تعریف نشده** (P-24).
+
 ---
 
 ## 4. ماژول catalog (دسته‌بندی)

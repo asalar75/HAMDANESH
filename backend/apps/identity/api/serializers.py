@@ -43,7 +43,11 @@ class VerifiedUserSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     is_new = serializers.BooleanField()
     roles = serializers.ListField(
-        child=serializers.CharField(), help_text="خالی تا پیاده‌سازی RBAC (M2.4)."
+        child=serializers.CharField(),
+        help_text=(
+            "کدهای نقش‌های فعال کاربر (rbac)؛ نقش لغوشده نمی‌آید. "
+            "نقش خودکار برای کاربر جدید داده نمی‌شود."
+        ),
     )
 
 

@@ -10,6 +10,7 @@ from apps.common.api.serializers import ErrorResponseSerializer
 from apps.common.exceptions import ApiError
 from apps.identity.services import auth, otp, ratelimit, sessions
 from apps.identity.services.delivery import OtpDeliveryUnavailable
+from apps.rbac.services import access
 
 from .authentication import BearerJWTAuthentication
 from .serializers import (
@@ -134,7 +135,11 @@ class OtpVerifyView(APIView):
                     "access_token": pair.access_token,
                     "refresh_token": pair.refresh_token,
                     "expires_in": pair.expires_in,
-                    "user": {"id": str(result.user.id), "is_new": result.is_new, "roles": []},
+                    "user": {
+                        "id": str(result.user.id),
+                        "is_new": result.is_new,
+                        "roles": access.active_role_codes(result.user.id),
+                    },
                 }
             }
         )
