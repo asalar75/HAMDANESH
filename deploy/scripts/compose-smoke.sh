@@ -5,11 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ -f .env ] || cp .env.example .env
 dc() { docker compose --env-file .env -f deploy/compose/compose.dev.yml "$@"; }
+schema_tmp=$(mktemp)
 
 on_exit() {
   rc=$?
   if [ "$rc" -ne 0 ]; then echo "::group::compose ps/logs (failure)"; dc ps -a || true; dc logs --no-color --tail=80 || true; echo "::endgroup::"; fi
   dc down --remove-orphans || true      # no -v: named volumes are preserved on purpose
+  rm -f "$schema_tmp"
   exit "$rc"
 }
 trap on_exit EXIT
@@ -38,7 +40,9 @@ done
 base=http://localhost:8000/api/v1
 curl -fsS "$base/health/live"; echo
 curl -fsS "$base/health/ready"; echo
-curl -fsS "$base/schema/" | head -n 3
+curl -fsS "$base/schema/" -o "$schema_tmp"
+test -s "$schema_tmp"
+head -n 3 "$schema_tmp"
 
 # Logs: no Python tracebacks, no secret values (the fake dev values are checked as canaries).
 logs=$(dc logs --no-color 2>&1)
