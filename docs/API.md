@@ -27,6 +27,8 @@
 ## 3. احراز هویت
 
 - ورود با موبایل و OTP؛ خروجی: **access token** کوتاه‌عمر (پیشنهاد ۱۵ دقیقه) و **refresh token** چرخشی (rotation) با تشخیص استفادهٔ مجدد (DECISIONS: P-06).
+- **پیاده‌سازی M2.3 (P-06، تأییدشده):** access token = JWT با `alg=HS256` (allowlist ثابت؛ `alg` توکن هرگز مرجع نیست)، `kid` در هدر، claimهای `sub,sid,iat,exp,iss,aud,jti` (همه الزامی)، عمر پیش‌فرض ۹۰۰ ثانیه (قابل‌پیکربندی). refresh token = رشتهٔ opaque تصادفی (CSPRNG)، فقط در پاسخ ورود/چرخش یک‌بار به کلاینت داده می‌شود. **ابطال فوری:** در هر درخواست احرازشده وضعیت ردیف نشست و کاربر هم بررسی می‌شود (access token «کاملاً stateless» نیست؛ هزینه: یک lookup ایندکس‌دار).
+- خطاها: `otp/verify` → 400 `otp_invalid`، 429 `otp_attempts_exceeded`، 403 `account_restricted`؛ `token/refresh` → 401 `invalid_refresh_token` (نامعتبر/منقضی/ابطال‌شده/replay بدون تمایز)، 403 `account_restricted`؛ endpointهای 🔒 بدون/با توکن نامعتبر → 401 `unauthenticated` با `WWW-Authenticate: Bearer`؛ `DELETE /auth/sessions/{id}` برای نشست دیگران یا ناموجود → 404؛ `logout` و ابطال نشست → 204. `user.roles` تا پیاده‌سازی RBAC (M2.4) آرایهٔ خالی است؛ فیلد `device` در verify پذیرفته ولی فعلاً نادیده گرفته می‌شود (`identity_devices` پیاده نشده).
 - refresh token در دیتابیس فقط به‌صورت هش (`identity_sessions`)؛ استفادهٔ مجدد از refresh قدیمی ⇒ ابطال کل نشست + رویداد امنیتی.
 - WebSocket: توکن کوتاه‌مدت یک‌بارمصرف از `POST /api/v1/realtime/tickets`.
 - پنل ادمین: ورود جدا، سیاست نشست سخت‌گیرانه‌تر، 2FA برای نقش‌های حساس (فاز ۱۱/۱۲).
@@ -34,7 +36,7 @@
 ### مجوزها (Authorization)
 1. **احراز نقش/مجوز RBAC** (مثلاً `documents.credential.review`) در لایهٔ permission هر view و دوباره در service.
 2. **مالکیت منبع** (object-level): کاربر فقط به منابع خود یا منابع مجاز دسترسی دارد (جلوگیری از IDOR).
-3. **وضعیت حساب**: `suspended/banned` ⇒ `403 account_restricted`.
+3. **وضعیت حساب**: `suspended/banned/deactivated` ⇒ `403 account_restricted` (مصوبهٔ مالک 2026-12-13، `docs/DECISIONS.md`). عمر مطلق نشست ۳۰ روز است و با refresh تمدید نمی‌شود.
 پاسخ برای منبع غیرمجاز: `404` (برای جلوگیری از افشای وجود) یا `403` طبق حساسیت.
 
 ## 4. قالب پاسخ

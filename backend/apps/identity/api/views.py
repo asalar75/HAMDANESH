@@ -1,22 +1,30 @@
-from drf_spectacular.utils import extend_schema
+import uuid
+
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.api.serializers import ErrorResponseSerializer
 from apps.common.exceptions import ApiError
-from apps.identity.services import otp, ratelimit
+from apps.identity.services import auth, otp, ratelimit, sessions
 from apps.identity.services.delivery import OtpDeliveryUnavailable
 
-from .serializers import OtpRequestResponseSerializer, OtpRequestSerializer
+from .authentication import BearerJWTAuthentication
+from .serializers import (
+    LoginResponseSerializer,
+    OtpRequestResponseSerializer,
+    OtpRequestSerializer,
+    OtpVerifySerializer,
+    RefreshRequestSerializer,
+    RefreshResponseSerializer,
+    SessionListResponseSerializer,
+)
 
 
 class OtpRequestView(APIView):
-    """POST /api/v1/auth/otp/request — the response never reveals whether the phone has an account.
-
-    ``POST /auth/otp/verify`` is intentionally not exposed yet: it returns tokens (P-06, M2.3).
-    """
+    """POST /api/v1/auth/otp/request — same response whether or not the phone has an account."""
 
     permission_classes = [AllowAny]  # public by design (login entry point)
     authentication_classes: list = []
@@ -71,3 +79,165 @@ class OtpRequestView(APIView):
             },
             status=status.HTTP_202_ACCEPTED,
         )
+
+
+def _client_ip(request) -> str | None:
+    return request.META.get("REMOTE_ADDR")
+
+
+class OtpVerifyView(APIView):
+    """POST /api/v1/auth/otp/verify — verifies the code and issues the tokens (one new session)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    throttle_classes: list = []
+
+    @extend_schema(
+        operation_id="auth_otp_verify",
+        summary="تأیید OTP و دریافت توکن‌ها",
+        request=OtpVerifySerializer,
+        responses={
+            200: LoginResponseSerializer,
+            400: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+            429: ErrorResponseSerializer,
+        },
+        tags=["auth"],
+    )
+    def post(self, request):
+        serializer = OtpVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            result = auth.login_with_otp(
+                challenge_id=data["challenge_id"],
+                code=data["code"],
+                ip=_client_ip(request),
+                user_agent=request.headers.get("User-Agent"),
+            )
+        except otp.OtpInvalid as exc:
+            raise ApiError("otp_invalid", "کد نامعتبر یا منقضی است.") from exc
+        except otp.OtpAttemptsExceeded as exc:
+            raise ApiError(
+                "otp_attempts_exceeded",
+                "تعداد تلاش‌ها بیش از حد مجاز است؛ کد جدید درخواست کنید.",
+                status_code=429,
+            ) from exc
+        except otp.AccountRestricted as exc:
+            raise ApiError(
+                "account_restricted", "دسترسی این حساب محدود شده است.", status_code=403
+            ) from exc
+        pair = result.tokens
+        return Response(
+            {
+                "data": {
+                    "access_token": pair.access_token,
+                    "refresh_token": pair.refresh_token,
+                    "expires_in": pair.expires_in,
+                    "user": {"id": str(result.user.id), "is_new": result.is_new, "roles": []},
+                }
+            }
+        )
+
+
+class TokenRefreshView(APIView):
+    """POST /api/v1/auth/token/refresh — rotation; replaying a consumed token revokes."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    throttle_classes: list = []
+
+    @extend_schema(
+        operation_id="auth_token_refresh",
+        summary="چرخش refresh token",
+        request=RefreshRequestSerializer,
+        responses={
+            200: RefreshResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+        },
+        tags=["auth"],
+    )
+    def post(self, request):
+        serializer = RefreshRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            pair = sessions.rotate_refresh_token(
+                refresh_token=serializer.validated_data["refresh_token"]
+            )
+        except sessions.InvalidRefreshToken as exc:
+            raise ApiError(
+                "invalid_refresh_token", "refresh token نامعتبر است.", status_code=401
+            ) from exc
+        except sessions.AccountRestricted as exc:
+            raise ApiError(
+                "account_restricted", "دسترسی این حساب محدود شده است.", status_code=403
+            ) from exc
+        return Response(
+            {
+                "data": {
+                    "access_token": pair.access_token,
+                    "refresh_token": pair.refresh_token,
+                    "expires_in": pair.expires_in,
+                }
+            }
+        )
+
+
+class _Authenticated(APIView):
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [BearerJWTAuthentication]
+    throttle_classes: list = []
+
+
+class LogoutView(_Authenticated):
+    @extend_schema(
+        operation_id="auth_logout",
+        summary="خروج از نشست جاری",
+        request=None,
+        responses={204: None, 401: ErrorResponseSerializer},
+        tags=["auth"],
+    )
+    def post(self, request):
+        sessions.revoke_session(user=request.user, session_id=request.auth.session_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SessionListView(_Authenticated):
+    @extend_schema(
+        operation_id="auth_sessions_list",
+        summary="فهرست نشست‌های فعال من",
+        responses={200: SessionListResponseSerializer, 401: ErrorResponseSerializer},
+        tags=["auth"],
+    )
+    def get(self, request):
+        current = request.auth.session_id
+        items = [
+            {
+                "id": str(s.id),
+                "created_at": s.created_at,
+                "last_used_at": s.last_used_at,
+                "expires_at": s.expires_at,
+                "user_agent": s.user_agent,
+                "is_current": s.id == current,
+            }
+            for s in sessions.list_active_sessions(user=request.user)
+        ]
+        return Response({"data": items})
+
+
+class SessionDetailView(_Authenticated):
+    @extend_schema(
+        operation_id="auth_sessions_revoke",
+        summary="ابطال یکی از نشست‌های من",
+        parameters=[OpenApiParameter("session_id", str, OpenApiParameter.PATH)],
+        responses={204: None, 401: ErrorResponseSerializer, 404: ErrorResponseSerializer},
+        tags=["auth"],
+    )
+    def delete(self, request, session_id: uuid.UUID):
+        # Someone else's session is indistinguishable from a missing one (no IDOR oracle).
+        if not sessions.revoke_session(
+            user=request.user, session_id=session_id, reason="revoked_by_user"
+        ):
+            raise ApiError("not_found", "یافت نشد.", status_code=404)
+        return Response(status=status.HTTP_204_NO_CONTENT)

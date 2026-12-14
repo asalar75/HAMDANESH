@@ -68,15 +68,10 @@ def test_redis_down_is_503_service_unavailable(settings):
     assert OtpChallenge.objects.count() == 0
 
 
-def test_verify_endpoint_is_not_exposed_until_session_decision_p06():
-    assert Client().post("/api/v1/auth/otp/verify").status_code == 404
-
-
 def test_openapi_documents_the_endpoint():
     schema = json.loads(
         Client().get("/api/v1/schema/", headers={"Accept": "application/json"}).content
     )
     op = schema["paths"][URL]["post"]
     assert {"202", "400", "429", "503"} <= set(op["responses"])
-    assert "/api/v1/auth/otp/verify" not in schema["paths"]
     assert "currency" not in json.dumps(schema)

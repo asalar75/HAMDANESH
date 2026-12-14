@@ -148,7 +148,11 @@ def verify_otp(*, challenge_id: uuid.UUID, code: str) -> VerifiedPhone:
 
 def _login_user(phone: str, now) -> tuple[VerifiedPhone, bool]:
     user, created = User.objects.get_or_create(phone_e164=phone)
-    if user.status in (User.Status.SUSPENDED, User.Status.BANNED):
+    if user.status in (
+        User.Status.SUSPENDED,
+        User.Status.BANNED,
+        User.Status.DEACTIVATED,
+    ):
         return VerifiedPhone(user.id, False), True
     update = ["last_login_at", "updated_at"]
     user.last_login_at = now
