@@ -9,7 +9,7 @@
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
-### Added — Phase 02 گام پنجم: M2.5 audit پایه (شاخهٔ `hamdanesh-phase-02-m2.5`، PR #11 پیش‌نویس؛ COMPLETE نیست)
+### Added — Phase 02 گام پنجم: M2.5 audit پایه (PR #11، squash ادغام‌شده در `main`، 2026-12-15)
 - `apps/audit`: `audit_events` (پارتیشن ماهانه + default، trigger ضد تغییر)، `audit_security_events`، `audit_blocklist` (فقط هش)؛ پورت `apps.common.contracts.audit`؛ redaction؛ سیم‌کشی رویدادهای RBAC/Identity؛ مجوز `audit.security_event.resolve` بدون اعطا به هیچ نقش؛ ۳ قرارداد import-linter. بدون endpoint/viewer. جزئیات: `docs/reports/PHASE-02-M2.5-REPORT.md`.
 
 ### Added — Phase 02 گام سوم: M2.4 RBAC (شاخهٔ `hamdanesh-phase-02-m2.4`، PR #8 باز؛ COMPLETE نیست)
