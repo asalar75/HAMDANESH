@@ -119,27 +119,47 @@ def test_outer_rollback_removes_both_change_and_event():
     assert User.objects.get(id=user.id).display_name is None and not events()
 
 
-def test_concurrent_updates_serialise_and_each_real_change_is_audited_once():
+def test_concurrent_updates_serialise_and_events_equal_real_value_transitions():
+    """Every worker writes a DISTINCT value, so each serialised update is a real transition:
+    the row lock must yield exactly one event per update, none lost or duplicated."""
     user = make_user()
-    barrier, errors = threading.Barrier(6), []
+    workers = 6
+    barrier, errors = threading.Barrier(workers), []
 
     def work(i):
         try:
             barrier.wait(10)
-            profile.update_profile(user_id=user.id, changes={"display_name": f"n{i % 2}"})
+            profile.update_profile(user_id=user.id, changes={"display_name": f"name-{i}"})
         except Exception as exc:
             errors.append(exc)
         finally:
             connections.close_all()
 
-    threads = [threading.Thread(target=work, args=(i,)) for i in range(6)]
+    threads = [threading.Thread(target=work, args=(i,)) for i in range(workers)]
     [t.start() for t in threads]
     [t.join(30) for t in threads]
     assert not errors
-    final = User.objects.get(id=user.id).display_name
-    assert final in ("n0", "n1")
-    # every event corresponds to an actual value change under the row lock; never more than writes
-    assert 1 <= len(events()) <= 6
+    assert User.objects.get(id=user.id).display_name in {f"name-{i}" for i in range(workers)}
+    assert len(events()) == workers
+
+
+def test_concurrent_identical_updates_audit_only_the_first_transition():
+    user = make_user()
+    barrier, errors = threading.Barrier(5), []
+
+    def work():
+        try:
+            barrier.wait(10)
+            profile.update_profile(user_id=user.id, changes={"display_name": "same"})
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=work) for _ in range(5)]
+    [t.start() for t in threads]
+    [t.join(30) for t in threads]
+    assert not errors and len(events()) == 1
 
 
 def test_read_profile_shape_has_no_sensitive_columns():

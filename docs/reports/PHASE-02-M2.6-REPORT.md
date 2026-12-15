@@ -24,7 +24,10 @@
 P-26 (بدون شمارهٔ خام در پاسخ)، P-27 (قواعد PATCH: سقف `bio`=1000، الگوی `locale`، `country_code` فقط‌خواندنی)، P-28 (`DELETE /me` پیاده نشد؛ OQ-LEGAL-PRIVACY)، P-29 (audit فقط نام فیلد). هیچ OQ/P تأییدنشده‌ای بسته نشد.
 
 ## 5. تست‌ها
-تست‌های جدید: `tests/api/test_me_api.py` (401/403، شکل پاسخ، PATCH موفق/پاک‌کردن، ~۲۴ ورودی نامعتبر، ۱۶ فیلد فقط‌خواندنی/ناشناخته، IDOR، `DELETE`⇒405، audit بدون PII، no-op، OpenAPI)، `tests/integration/test_profile_service.py` (اتمیک بودن، rollback بیرونی، شکست audit، همزمانی، حساب محدود/حذف‌شده، تطابق فهرست فیلدها با allowlist audit)، به‌اضافهٔ مجموعهٔ قبلی. محلی (PostgreSQL 16.15/Redis): 599 PASS؛ ruff/format/mypy/import-linter (11)/`makemigrations --check`/`spectacular --fail-on-warn` سبز.
+تست‌های جدید: `tests/api/test_me_api.py` (401/403، شکل پاسخ، PATCH موفق/پاک‌کردن، ~۲۴ ورودی نامعتبر، ۱۶ فیلد فقط‌خواندنی/ناشناخته، IDOR، `DELETE`⇒405، audit بدون PII، no-op، OpenAPI)، `tests/integration/test_profile_service.py` (اتمیک بودن، rollback بیرونی، شکست audit، همزمانی، حساب محدود/حذف‌شده، تطابق فهرست فیلدها با allowlist audit)، به‌اضافهٔ مجموعهٔ قبلی. محلی (PostgreSQL 16.15/Redis): 613 PASS؛ ruff/format/mypy/import-linter (11)/`makemigrations --check`/`spectacular --fail-on-warn` سبز.
+
+### 5.1 بازبینی مستقل (عامل جداگانه) و اصلاح‌ها
+بدون یافتهٔ بحرانی (IDOR/mass-assignment/نشت/تراکنش audit تأیید شد). اصلاح‌شده: (۱) هزینهٔ ورودی بزرگ: بررسی طول پیش از پیمایش نویسه‌ها و رد `Content-Length` > ۱۶KiB با `413 payload_too_large` پیش از parse؛ اعتبارسنجی `timezone` با `ZoneInfo` (نه پیمایش دایرکتوری tzdata) و الگوی نام؛ (۲) نویسه‌های نامرئی/جعل: رد مقدار فقط‌شامل Cf/فاصله، کنترل‌های bidi (U+202A–202E، U+2066–2069)، U+2028/2029؛ ZWNJ فارسی مجاز می‌ماند؛ نرمال‌سازی NFC (شکل ترکیبی/تجزیه‌شده تغییر محسوب نمی‌شود)؛ (۳) `UserNotFound` ⇒ `401` نه 500؛ (۴) تست‌های ضعیف تقویت شد (schema OpenAPI واقعی، همزمانی با مقادیر متمایز و شمارش دقیق رویدادها، نام‌گذاری تست محدودیت حساب) و تست برای کلیدهای JSON تکراری، payload بزرگ، Cf/bidi افزوده شد.
 
 ## 6. محدودیت‌ها و موارد باز
 - `DELETE /me`، تغییر شمارهٔ تلفن، آواتار: خارج از M2.6 (P-28 / Phase 03).

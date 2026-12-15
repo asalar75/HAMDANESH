@@ -25,6 +25,8 @@ from .serializers import (
     SessionListResponseSerializer,
 )
 
+_ME_MAX_BODY_BYTES = 16 * 1024  # 6 short fields + bio<=1000 chars fit easily
+
 
 class OtpRequestView(APIView):
     """POST /api/v1/auth/otp/request — same response whether or not the phone has an account."""
@@ -279,6 +281,12 @@ class MeView(_Authenticated):
         tags=["me"],
     )
     def patch(self, request):
+        try:
+            declared = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            declared = 0
+        if declared > _ME_MAX_BODY_BYTES:  # refuse before parsing/scanning anything
+            raise ApiError("payload_too_large", "حجم درخواست بیش از حد مجاز است.", status_code=413)
         serializer = ProfileUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -289,4 +297,6 @@ class MeView(_Authenticated):
             raise ApiError(
                 "account_restricted", "دسترسی این حساب محدود شده است.", status_code=403
             ) from exc
+        except profile.UserNotFound as exc:  # removed between authentication and the update
+            raise ApiError("unauthenticated", "احراز هویت نامعتبر است.", status_code=401) from exc
         return Response({"data": profile.read_profile(user)})

@@ -59,7 +59,7 @@ def test_invalid_tokens_are_401(token):
 
 
 @pytest.mark.parametrize("status", ["suspended", "banned", "deactivated"])
-def test_restricted_accounts_get_403_account_restricted(status):
+def test_restricted_accounts_get_403_account_restricted_from_the_authenticator(status):
     user, token = make()
     User.objects.filter(id=user.id).update(status=status)
     r = call("get", token)  # the first refusal also revokes the session (existing M2.3 rule)
@@ -156,6 +156,15 @@ def test_patch_locale_and_timezone():
         {"timezone": "asia/tehran"},
         {"timezone": 5},
         {"timezone": "../../etc/passwd"},
+        {"display_name": "\u200d"},
+        {"display_name": "\u200b"},
+        {"display_name": "\u2060 \u200c"},
+        {"display_name": "ali\u202ebob"},
+        {"first_name": "x\u2066y"},
+        {"display_name": "a\u2028b"},
+        {"bio": "a\u2029b"},
+        {"display_name": "x" * 600},
+        {"bio": "y" * 5000},
     ],
 )
 def test_invalid_input_is_400_validation_error_and_changes_nothing(body):
@@ -172,6 +181,46 @@ def test_non_object_or_malformed_bodies_are_400(raw):
     _, token = make()
     r = call("patch", token, raw=raw)
     assert r.status_code == 400
+
+
+def test_persian_zwnj_is_legitimate_and_names_are_nfc_normalised():
+    user, token = make()
+    r = patch(token, {"display_name": "می\u200cخواهم", "first_name": "e\u0301"})
+    assert r.status_code == 200, r.content
+    row = User.objects.get(id=user.id)
+    assert row.display_name == "می\u200cخواهم" and row.first_name == "\u00e9"  # NFC
+    # the same name in decomposed form is NOT a change: no second audit event
+    assert patch(token, {"first_name": "e\u0301"}).status_code == 200
+    assert len(audit_rows()) == 1
+
+
+def test_oversized_body_is_refused_before_parsing():
+    user, token = make(display_name="keep")
+    r = call("patch", token, raw=json.dumps({"bio": "x" * 60_000}))
+    assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large"
+    assert User.objects.get(id=user.id).display_name == "keep" and not audit_rows()
+
+
+def test_duplicate_json_keys_follow_last_wins_and_are_validated_as_such():
+    user, token = make()
+    r = call("patch", token, raw='{"display_name": "first", "display_name": "second"}')
+    assert r.status_code == 200 and User.objects.get(id=user.id).display_name == "second"
+    r = call("patch", token, raw='{"display_name": "ok", "display_name": 5}')
+    assert r.status_code == 400
+
+
+def test_user_removed_between_auth_and_update_is_401_not_500(monkeypatch):
+    from apps.identity.services import profile
+
+    user, token = make()
+
+    def gone(**_kw):
+        raise profile.UserNotFound()
+
+    monkeypatch.setattr(profile, "update_profile", gone)
+    r = patch(token, {"display_name": "x"})
+    assert r.status_code == 401 and r.json()["error"]["code"] == "unauthenticated"
+    assert user.id
 
 
 # ------------------------------------------------------------------ mass assignment
@@ -244,9 +293,8 @@ def test_audit_event_has_names_only_no_values_or_pii():
     with connection.cursor() as cur:
         cur.execute("SELECT row_to_json(t)::text FROM audit_events t")
         dump = " ".join(r[0] for r in cur.fetchall())
-    for leaked in (secret_name, secret_bio, PHONE_A, "en"):
-        if leaked != "en":
-            assert leaked not in dump
+    for leaked in (secret_name, secret_bio, PHONE_A, "9121110001"):
+        assert leaked not in dump
 
 
 def test_noop_patch_writes_no_event_and_does_not_touch_updated_at():
@@ -270,5 +318,12 @@ def test_openapi_documents_both_methods_and_no_delete():
     paths = SchemaGenerator().get_schema(request=None, public=True)["paths"]
     me = paths["/api/v1/me"]
     assert set(me) == {"get", "patch"}
-    props = me["patch"]["requestBody"]["content"]["application/json"]["schema"]
-    assert props
+    body = me["patch"]["requestBody"]["content"]["application/json"]["schema"]
+    assert body["$ref"].endswith("/PatchedProfileUpdateRequest")
+    comp = SchemaGenerator().get_schema(request=None, public=True)["components"]["schemas"]
+    assert set(comp["PatchedProfileUpdateRequest"]["properties"]) == {
+        "display_name", "first_name", "last_name", "bio", "locale", "timezone",
+    }  # fmt: skip
+    assert comp["PatchedProfileUpdateRequest"]["properties"]["bio"]["maxLength"] == 1000
+    assert {"200", "400", "401", "403"} <= set(me["patch"]["responses"])
+    assert {"200", "401", "403"} <= set(me["get"]["responses"])

@@ -95,6 +95,9 @@ class SessionListResponseSerializer(serializers.Serializer):
 
 # ----------------------------------------------------------------------------- /me (M2.6)
 _LOCALE_RE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
+# bidi override/embedding/isolate controls: visual spoofing of names (ZWNJ U+200C stays allowed)
+_BIDI_CONTROLS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+_TZ_NAME_RE = re.compile(r"^[A-Za-z0-9_+\-/]{1,64}$")
 _BIO_MAX = 1000  # DB column is unbounded text; the cap is a proposal (docs/DECISIONS.md §2)
 
 
@@ -112,7 +115,10 @@ class _StrictText(serializers.CharField):
     def __init__(self, *, multiline: bool = False, **kwargs):
         self.multiline = multiline
         super().__init__(**kwargs)
-        self.validators: list = []  # length is enforced in to_internal_value (None must stay valid)
+
+    def run_validators(self, value):
+        if value is not None:  # blank is normalised to None; length is also checked explicitly
+            super().run_validators(value)
 
     def run_validation(self, data=serializers.empty):
         if data is None:
@@ -125,13 +131,21 @@ class _StrictText(serializers.CharField):
     def to_internal_value(self, data):
         if not isinstance(data, str):
             self.fail("invalid")
-        value = data.strip()
+        if len(data) > self.max_length * 4:  # cheap bound BEFORE any per-character work
+            self.fail("max_length")
+        value = unicodedata.normalize("NFC", data).strip()
         allowed = ("\n", "\t", "\r") if self.multiline else ()
+        visible = False
         for ch in value:
-            if unicodedata.category(ch) in ("Cc", "Cs") and ch not in allowed:
+            category = unicodedata.category(ch)
+            if (category in ("Cc", "Cs", "Zl", "Zp") and ch not in allowed) or ch in _BIDI_CONTROLS:
                 self.fail("control_chars")
+            if category != "Cf" and not ch.isspace():
+                visible = True  # ZWNJ/ZWJ (Cf) stay legal inside Persian text, but not alone
         if len(value) > self.max_length:
             self.fail("max_length")
+        if value and not visible:
+            self.fail("control_chars")
         if not value:
             if not self.allow_null:
                 self.fail("null")
@@ -182,8 +196,14 @@ class ProfileUpdateSerializer(serializers.Serializer):
         return value
 
     def validate_timezone(self, value):
-        if value not in zoneinfo.available_timezones():
-            raise serializers.ValidationError("timezone نامعتبر است.", code="invalid_timezone")
+        try:
+            if not _TZ_NAME_RE.match(value):
+                raise ValueError
+            zoneinfo.ZoneInfo(value)
+        except (ValueError, zoneinfo.ZoneInfoNotFoundError, OSError):
+            raise serializers.ValidationError(
+                "timezone نامعتبر است.", code="invalid_timezone"
+            ) from None
         return value
 
 
