@@ -546,7 +546,7 @@ def approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
             "error",
             actor=approver_id,
             request_id=_as_uuid(request_id),
-            why=type(exc).__name__.lower(),
+            why="nochange" if isinstance(exc, NoChange) else "invalidchangerequest",
         )
         raise
 

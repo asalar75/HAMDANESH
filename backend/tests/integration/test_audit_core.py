@@ -74,6 +74,8 @@ def test_non_uuid_request_id_and_bad_ip_are_stored_as_null():
         {"actor_roles": ["Bad Role"]},
         {"metadata": {"otp": "1"}},
         {"metadata": {"note": "+989121234567"}},
+        {"metadata": {"role": "person@example.com"}},
+        {"metadata": {"why": "Ali Rezaei"}},
     ],
 )
 def test_invalid_input_is_rejected_and_nothing_is_written(kwargs):
@@ -92,6 +94,8 @@ def test_security_event_validation_and_defaults():
         {"kind": "nope", "severity": "info"},
         {"kind": "otp_failed", "severity": "low"},
         {"kind": "otp_failed", "severity": "info", "details": {"token": "x"}},
+        {"kind": "otp_failed", "severity": "info", "details": {"reason": "a@b.ir"}},
+        {"kind": "otp_failed", "severity": "info", "details": {"note": "short pii"}},
     ):
         with pytest.raises(AuditValidationError):
             recorder.record_security_event(**bad)

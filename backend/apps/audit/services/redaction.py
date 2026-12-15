@@ -1,7 +1,13 @@
-"""Allowlist validation of audit ``metadata``/``details`` (never stores secrets/PII).
+"""Strict ALLOWLIST for audit ``metadata`` / ``details`` (M2.5-R1).
 
-A violation raises :class:`AuditValidationError` whose message names the KEY and the RULE only,
-never the offending value (the value could be the secret itself).
+Only keys registered in :data:`FIELDS` are accepted, and each key carries its own value type:
+a closed enum, a UUID, a bounded counter, or a role-code pattern. **Free text is not accepted at
+all**, so an e-mail, a name, an address or any other short sensitive string cannot be stored
+under an innocent-looking key such as ``note``/``reason``. Adding a key is a code change that
+must be reviewed (and documented in docs/SECURITY.md §9).
+
+A violation raises :class:`AuditValidationError` naming only the KEY and the RULE, never the
+offending value (the value could be the secret itself).
 """
 
 from __future__ import annotations
@@ -9,102 +15,96 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections.abc import Callable
 from typing import Any
 
-MAX_KEYS = 16
-MAX_STR = 200
 MAX_JSON_BYTES = 2048
-MAX_INT = 100_000
-_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
-# Key names that signal secrets/PII; checked as substrings of the lower-cased key.
-_FORBIDDEN_KEY_PARTS = (
-    "otp",
-    "token",
-    "secret",
-    "password",
-    "passwd",
-    "phone",
-    "mobile",
-    "msisdn",
-    "card",
-    "pan",
-    "authorization",
-    "cookie",
-    "hash",
-    "credential",
-    "national_id",
-    "document",
-    "signature",
-    "bearer",
-    "cvv",
-    "email",
-    "address",
-    "sheba",
-    "iban",
-    "birth",
-    "name",
-)
-_FORBIDDEN_EXACT_KEYS = frozenset({"ip", "nid"})
-_UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-_PHONE_RE = re.compile(r"(?<!\d)(?:\+?98|0)?9\d{9}(?!\d)")
-_JWT_RE = re.compile(r"[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")
-_TOKENISH_RE = re.compile(r"[A-Za-z0-9_\-+/=]{32,}")  # long opaque strings: tokens/hashes/keys
-_DIGITS_RE = re.compile(r"\d{6}|\d{13,19}")  # OTP-like / card-like digit runs (whole value)
-
-
-_DIGITS_TABLE = {ord(c): str(i) for i, c in enumerate("۰۱۲۳۴۵۶۷۸۹")} | {
-    ord(c): str(i) for i, c in enumerate("٠١٢٣٤٥٦٧٨٩")
-}
+MAX_COUNTER = 1000
+_ROLE_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 
 
 class AuditValidationError(ValueError):
     pass
 
 
-def _check_string(key: str, value: str) -> str:
-    value_n = value.translate(_DIGITS_TABLE)
-    if _UUID_RE.fullmatch(value):  # identifiers are fine (a UUID is not a secret)
+def _enum(*allowed: str) -> Callable[[Any], Any]:
+    members = frozenset(allowed)
+
+    def check(value: Any) -> Any:
+        if not isinstance(value, str) or value not in members:
+            raise ValueError
         return value
-    if len(value) > MAX_STR:
-        raise AuditValidationError(f"metadata[{key}] too long")
-    squeezed = re.sub(r"[\s\-().]", "", value_n)
-    if _PHONE_RE.search(value_n) or _PHONE_RE.search(squeezed):
-        raise AuditValidationError(f"metadata[{key}] looks like a phone number")
-    if _JWT_RE.search(value):
-        raise AuditValidationError(f"metadata[{key}] looks like a token")
-    if _TOKENISH_RE.search(value):
-        raise AuditValidationError(f"metadata[{key}] looks like an opaque secret")
-    if _DIGITS_RE.fullmatch(squeezed):
-        raise AuditValidationError(f"metadata[{key}] looks like an OTP/card number")
+
+    return check
+
+
+def _uuid(value: Any) -> str:
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if isinstance(value, str) and len(value) == 36:
+        return str(uuid.UUID(value))  # ValueError if malformed
+    raise ValueError
+
+
+def _role(value: Any) -> str:
+    if isinstance(value, str) and _ROLE_RE.match(value):
+        return value
+    raise ValueError
+
+
+def _counter(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_COUNTER:
+        raise ValueError
     return value
 
 
+# key -> validator. Closed vocabularies only; nothing here can carry a person's data.
+FIELDS: dict[str, Callable[[Any], Any]] = {
+    "role": _role,  # a role code (``invalid`` when the caller's code was not a valid one)
+    "change": _enum("grant", "revoke", "invalid"),
+    "via": _enum("system", "default_on_login"),
+    "why": _enum(
+        "no_permission",
+        "approval_required",
+        "system_not_allowed",
+        "role_missing",
+        "not_distinct",
+        "self_target",
+        "invalidchangerequest",
+        "nochange",
+        "approval_no_permission",
+        "approval_not_distinct",
+        "direct_grant_denied",
+        "direct_revoke_denied",
+        "request_denied",
+        "self_elevation",
+    ),
+    "scope": _enum("otp_request"),
+    "reason": _enum("phone_locked", "resend_cooldown", "phone_daily_cap", "ip_hourly_cap"),
+    "action": _enum("session_revoked"),
+    "attempts": _counter,
+    "grant_id": _uuid,
+    "request_id": _uuid,
+    "requested_by": _uuid,
+    "session_id": _uuid,
+}
+
+
 def sanitize(data: Any, *, label: str = "metadata") -> dict[str, Any]:
-    """Return a flat, bounded, JSON-safe copy or raise ``AuditValidationError``."""
+    """Return a validated, JSON-safe copy or raise ``AuditValidationError``."""
     if data is None:
         return {}
     if not isinstance(data, dict):
         raise AuditValidationError(f"{label} must be an object")
-    if len(data) > MAX_KEYS:
-        raise AuditValidationError(f"{label} has too many keys")
     clean: dict[str, Any] = {}
     for key, value in data.items():
-        if not isinstance(key, str) or not _KEY_RE.match(key):
-            raise AuditValidationError(f"{label} has an invalid key name")
-        if key in _FORBIDDEN_EXACT_KEYS or any(part in key for part in _FORBIDDEN_KEY_PARTS):
-            raise AuditValidationError(f"{label}[{key}] is a forbidden key")
-        if value is None or isinstance(value, bool):
-            clean[key] = value
-        elif isinstance(value, int):
-            if abs(value) >= MAX_INT:  # counters only: blocks int-encoded OTPs/phones/card numbers
-                raise AuditValidationError(f"{label}[{key}] integer too large")
-            clean[key] = value
-        elif isinstance(value, uuid.UUID):
-            clean[key] = str(value)
-        elif isinstance(value, str):
-            clean[key] = _check_string(key, value)
-        else:  # floats, bytes, lists, dicts, objects: not allowed (flat scalars only)
-            raise AuditValidationError(f"{label}[{key}] has an unsupported type")
+        validator = FIELDS.get(key) if isinstance(key, str) else None
+        if validator is None:
+            raise AuditValidationError(f"{label} has a key that is not allowlisted")
+        try:
+            clean[key] = validator(value)
+        except (ValueError, TypeError) as exc:
+            raise AuditValidationError(f"{label}[{key}] has a value outside its allowlist") from exc
     if len(json.dumps(clean, ensure_ascii=False).encode()) > MAX_JSON_BYTES:
         raise AuditValidationError(f"{label} is too large")
     return clean
