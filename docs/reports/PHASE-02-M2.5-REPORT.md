@@ -1,0 +1,46 @@
+# گزارش Phase 02 — گام پنجم: M2.5 (audit پایه)
+
+> وضعیت: پیش‌نویس PR #11 (شاخهٔ `hamdanesh-phase-02-m2.5`، پایه `544203cf1a9b6c4c3b10297a387e16e39cabce76`)؛ COMPLETE نیست تا تأیید/ادغام. شناسه‌های CI در §8.
+
+## 1. دامنه
+ماژول `backend/apps/audit` با سه جدول، سرویس ثبت رویداد با اعتبارسنجی، و سیم‌کشی رویدادهای حساس RBAC و Identity. بدون endpoint، viewer، export و بدون اعمال blocklist در مسیر ورود.
+
+## 2. مدل تهدید (خلاصه)
+| تهدید | کنترل |
+|---|---|
+| دستکاری/حذف سابقه | trigger رد UPDATE/DELETE روی `audit_events`؛ `audit_security_events` فقط یک‌بار resolve |
+| نشت OTP/توکن/تلفن/PAN به لاگ حسابرسی | allowlist: کلیدهای ممنوع، مقادیر اسکالر محدود، ردّ شکل تلفن/JWT/رشتهٔ مبهم/عدد بزرگ، ارقام فارسی/عربی نرمال می‌شوند؛ خطا هرگز مقدار را بازتاب نمی‌دهد |
+| ورودی خصمانه برای سرکوب رویداد denied | `role_code`/`action` نامعتبر به `invalid` تبدیل می‌شود؛ ثبت denied best-effort است و خطای اصلی را نمی‌پوشاند |
+| تغییر ممتاز بدون ردپا | رویداد success به‌صورت strict در همان تراکنش؛ شکست ثبت ⇒ rollback عملیات |
+| پر شدن رویداد در ماه بدون پارتیشن | پارتیشن `default`؛ ایجاد بعدی پارتیشن ردیف‌ها را منتقل می‌کند |
+| لاگ‌جعلی | مقادیر `_event` تک‌خطی و کوتاه می‌شوند |
+
+## 3. Schema
+`audit_events` (PK `(id, occurred_at)`، پارتیشن RANGE ماهانه بر مبنای UTC، CHECK outcome، ۳ ایندکس طبق DATABASE §22)، `audit_security_events` (CHECK severity/kind/جفت resolved، ۲ ایندکس)، `audit_blocklist` (UQ `(kind,value_hash)`، فقط HMAC-SHA256 با کلید `OTP_HMAC_KEY` و دامنهٔ جداگانه). مهاجرت `audit.0001_audit_tables` (CreateModel + RunSQL برگشت‌پذیر).
+
+## 4. پارتیشن‌بندی
+تابع SQL `audit_ensure_partition(date)` (با `pg_advisory_xact_lock`) پارتیشن `audit_events_yYYYYmMM` را می‌سازد، ردیف‌های موجود در default برای همان بازه را منتقل می‌کند (تنها DELETE مجاز، با پرچم محلی داخل تابع) و attach می‌کند. مهاجرت ماه جاری و ۳ ماه بعد را می‌سازد؛ `manage.py ensure_audit_partitions --months-ahead N` idempotent است. **زمان‌بندی اجرای دوره‌ای بخشی از M2.5 نیست** (نیاز به تصمیم عملیاتی؛ تا آن زمان default مانع شکست درج می‌شود).
+
+## 5. رویدادهای سیم‌کشی‌شده
+- `rbac.role.grant|revoke` (success/denied/error)، `rbac.role_change.request|approve` (success/denied/error؛ denied پس از rollback ثبت می‌شود)، grant پیش‌فرض `client` هنگام ورود (error اگر نقش seed نشده باشد).
+- امنیتی: `privilege_change` (info/warning/critical)، `otp_failed`، `otp_locked`، `rate_limited`، `refresh_reuse_detected` (critical). هر خطای واقعی دقیقاً یک رویداد؛ no-op idempotent رویداد نمی‌سازد.
+- `actor_roles` = نقش‌های فعال لحظهٔ رویداد؛ IP/UA/request_id از context (UA بدون کاراکتر کنترلی، ≤255).
+- لاگ ساخت‌یافتهٔ قبلی حفظ شد. معماری: پورت `apps.common.contracts.audit` (rbac/identity هرگز `apps.audit` را import نمی‌کنند؛ ۳ قرارداد import-linter جدید، جمعاً ۱۱).
+
+## 6. مجوز
+`audit.security_event.resolve` در کاتالوگ RBAC تعریف شد و **به هیچ نقشی داده نشده** (P-24 فقط `rbac.role.*` را به `super_admin` می‌دهد). تا تصمیم مالک (پرسش باز برای M2.8) هیچ‌کس نمی‌تواند رویداد امنیتی را resolve کند؛ بررسی در لایهٔ service است.
+
+## 7. تست‌ها
+496 تست محلی (PostgreSQL 16.15/Redis 7) PASS: واحد redaction/context؛ یکپارچگی: درج و اعتبارسنجی، رد UPDATE/DELETE، مرز ماه UTC، partition گمشده/ایجاد دیرهنگام/همزمانی، resolution و مجوز، blocklist، سیم‌کشی RBAC/Identity در success/denied/error، عدم نشت OTP/توکن/تلفن، rollback، شکست sink (strict لغو می‌کند، denied پنهان نمی‌شود). ruff/format/mypy/import-linter (11)/`makemigrations --check`/OpenAPI سبز؛ migration از صفر + rollback + اعمال مجدد OK.
+بازبینی مستقل (عامل جداگانه، بدون زمینهٔ نوشتن) یافته‌هایی داشت که اصلاح شد: سرکوب denied با `role_code` خصمانه، intهای بزرگ، ارقام فارسی/قالب‌دار، race ایجاد پارتیشن (با تست همزمانی)، NUL در UA، لاگ‌جعلی.
+
+## 8. CI
+HEAD کد `52b18b4`: push Run `49442390133` و pull_request Run `49442398352` هر دو success با ۵ job (جزئیات در بالا). بعد از آن فقط مستندات تغییر کرد؛ اجرای CI بعدی (مستندات) در PR ثبت می‌شود و اعتبارسنجی مجدد کد نیست.
+
+## 9. هشدارها و محدودیت‌ها
+- نقش DB برنامه در dev ابرکاربر است؛ REVOKE موثر نیست و trigger/TRUNCATE برای ابرکاربر قابل‌دور زدن است. در production باید نقش برنامهٔ غیرمالک بدون DELETE/TRUNCATE ساخته شود (تصمیم استقرار؛ ثبت نشده).
+- پرچم `audit.partition_move` در سطح session است و فقط توسط نقشی با اجازهٔ SQL دلخواه قابل سوءاستفاده است (همان سطح تهدید بالا).
+- IP ثبت‌شده `REMOTE_ADDR` است؛ پشت reverse proxy آدرس proxy می‌شود. کنترل trusted-proxy تصمیم/دستور جدا می‌خواهد (پیشنهاد به DECISIONS §2).
+- رویدادهای `error` در `approve_privileged_change` برای فراخوانندهٔ احرازشده نرخ‌محدود نیستند.
+- redaction یک denylist+الگو است نه allowlist کامل؛ مرجع نهایی بازبینی فراخوانی‌ها است.
+- بدون پاک‌سازی/نگهداشت (retention) پارتیشن‌های قدیمی (تصمیم آینده).
