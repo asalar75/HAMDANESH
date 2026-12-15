@@ -27,6 +27,8 @@ def ensure_partitions(months_ahead: int = 3, *, start: dt.date | None = None) ->
     """Create the current month + ``months_ahead`` future partitions if missing. Idempotent.
 
     Out-of-range timestamps never fail an insert: they land in ``audit_events_default``.
+    Rows are never moved or deleted: if the default partition already holds rows for a month,
+    creating that month raises (privileged out-of-band maintenance is required).
     """
     if not 0 <= months_ahead <= 24:
         raise ValueError("months_ahead must be within 0..24")

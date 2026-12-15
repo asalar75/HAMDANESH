@@ -150,20 +150,29 @@ def test_security_events_cannot_be_deleted_or_rewritten_only_resolved_once():
         )
 
 
-def test_default_partition_rows_stay_immutable_except_during_partition_move():
-    far = dt.date(2031, 6, 1)
-    assert not partitions.partition_exists(far)
+@pytest.mark.parametrize("scope", ["session", "local"])
+def test_partition_move_guc_gives_no_way_to_delete_from_the_default_partition(scope):
+    """M2.5-R2: no caller-settable setting may unlock DELETE (the trigger has no exception)."""
     when = dt.datetime(2031, 6, 15, 12, tzinfo=dt.UTC)
-    with connection.cursor() as cur:
-        cur.execute("SELECT set_config('audit.partition_move','on',false)")  # not enough: TG_TABLE
     eid = uuid.uuid4()
     AuditEvent(id=eid, occurred_at=when, action="a.b", outcome="success").save(force_insert=True)
     with connection.cursor() as cur:
-        cur.execute("SELECT set_config('audit.partition_move','off',false)")
         cur.execute("SELECT tableoid::regclass::text FROM audit_events WHERE id=%s", [eid])
         assert cur.fetchone()[0] == "audit_events_default"
-    with pytest.raises(DatabaseError), transaction.atomic(), connection.cursor() as cur:
-        cur.execute("DELETE FROM audit_events WHERE id=%s", [eid])
+    for stmt in (
+        "SELECT set_config('audit.partition_move','on',%s)",
+        "SELECT set_config('audit.partition_move','true',%s)",
+    ):
+        with pytest.raises(DatabaseError), transaction.atomic(), connection.cursor() as cur:
+            cur.execute(stmt, [scope == "local"])
+            cur.execute("DELETE FROM audit_events_default WHERE id=%s", [eid])
+        with pytest.raises(DatabaseError), transaction.atomic(), connection.cursor() as cur:
+            cur.execute(stmt, [scope == "local"])
+            cur.execute("DELETE FROM audit_events WHERE id=%s", [eid])
+        with pytest.raises(DatabaseError), transaction.atomic(), connection.cursor() as cur:
+            cur.execute(stmt, [scope == "local"])
+            cur.execute("UPDATE audit_events_default SET action='x.y' WHERE id=%s", [eid])
+    assert AuditEvent.objects.filter(id=eid, action="a.b").exists()
 
 
 # ------------------------------------------------------------------ partitions
@@ -217,7 +226,7 @@ def test_ensure_partitions_is_idempotent_and_validates_input():
             partitions.ensure_partitions(bad)
 
 
-def test_missing_partition_never_fails_and_later_creation_moves_the_rows():
+def test_missing_partition_never_fails_an_insert_and_late_creation_fails_closed():
     month = dt.date(2033, 5, 1)
     assert not partitions.partition_exists(month)
     e = AuditEvent(
@@ -228,9 +237,27 @@ def test_missing_partition_never_fails_and_later_creation_moves_the_rows():
     )
     e.save(force_insert=True)
     assert _where(e.id) == "audit_events_default"
-    partitions.ensure_partitions(0, start=month)  # must not fail on the existing default rows
-    assert _where(e.id) == "audit_events_y2033m05"
-    assert AuditEvent.objects.filter(id=e.id).count() == 1  # moved, not duplicated or lost
+    # Rows are NEVER moved or deleted: creating that month now is refused, the row is untouched.
+    with pytest.raises(DatabaseError), transaction.atomic():
+        partitions.ensure_partitions(0, start=month)
+    assert _where(e.id) == "audit_events_default" and not partitions.partition_exists(month)
+    assert AuditEvent.objects.filter(id=e.id).count() == 1
+    # other months are unaffected by default-partition rows elsewhere
+    partitions.ensure_partitions(0, start=dt.date(2033, 8, 1))
+    assert partitions.partition_exists(dt.date(2033, 8, 1))
+
+
+def test_maintenance_path_creates_partition_when_default_is_empty_for_that_month():
+    month = dt.date(2036, 2, 1)
+    assert partitions.ensure_partitions(0, start=month) == ["audit_events_y2036m02"]
+    e = AuditEvent(
+        id=uuid.uuid4(),
+        occurred_at=dt.datetime(2036, 2, 3, tzinfo=dt.UTC),
+        action="a.b",
+        outcome="success",
+    )
+    e.save(force_insert=True)
+    assert _where(e.id) == "audit_events_y2036m02"
 
 
 def test_partitioning_and_indexes_exist_in_the_catalog():

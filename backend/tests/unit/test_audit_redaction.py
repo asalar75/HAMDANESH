@@ -70,6 +70,11 @@ def test_unregistered_keys_are_rejected_even_when_innocent_looking(key):
         ("change", "Grant"),
         ("role", "person@example.com"),
         ("role", "Bad Role"),
+        ("role", "ali"),
+        ("role", "tehran"),
+        ("role", "john"),
+        ("role", "admin"),
+        ("role", "t_custom"),
         ("role", "9123456789"),
         ("role", "a" * 49),
         ("role", ""),
@@ -120,3 +125,21 @@ def test_non_dict_is_rejected():
 def test_boundary_counter_values():
     assert sanitize({"attempts": 0}) == {"attempts": 0}
     assert sanitize({"attempts": MAX_COUNTER}) == {"attempts": MAX_COUNTER}
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "client",
+        "expert",
+        "verifier",
+        "finance_admin",
+        "super_admin",
+        "org_admin",
+        "moderator",
+        "support_agent",
+        "invalid",
+    ],
+)
+def test_role_accepts_only_catalog_roles_future_roles_and_the_invalid_marker(value):
+    assert sanitize({"role": value}) == {"role": value}

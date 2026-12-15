@@ -40,16 +40,18 @@ BEGIN
     -- pg_class (fresh snapshot after the lock) rather than to_regclass (may miss a racing commit)
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = part
                    AND relnamespace = current_schema()::regnamespace) THEN
-        -- rows already in the DEFAULT partition for this range would block the attach; move them
-        -- (the only sanctioned DELETE: default partition, inside this function, flag is local).
+        -- No row is ever moved or deleted here (audit_events is append-only, with NO exception
+        -- in the immutability trigger). If events for this month already landed in the DEFAULT
+        -- partition the partition cannot be attached: fail loudly; resolving that needs
+        -- privileged out-of-band maintenance (docs/reports/PHASE-02-M2.5-REPORT.md).
+        IF EXISTS (SELECT 1 FROM audit_events_default
+                   WHERE occurred_at >= (start_d::text || ' 00:00:00+00')::timestamptz
+                     AND occurred_at < (end_d::text || ' 00:00:00+00')::timestamptz) THEN
+            RAISE EXCEPTION 'audit_events_default already holds rows for %; partition not created',
+                to_char(start_d, 'YYYY-MM')
+                USING ERRCODE = 'integrity_constraint_violation';
+        END IF;
         EXECUTE format('CREATE TABLE %I (LIKE audit_events INCLUDING ALL)', part);
-        PERFORM set_config('audit.partition_move', 'on', true);
-        EXECUTE format(
-            'WITH moved AS (DELETE FROM audit_events_default '
-            'WHERE occurred_at >= %L AND occurred_at < %L RETURNING *) '
-            'INSERT INTO %I SELECT * FROM moved', start_d::text || ' 00:00:00+00',
-            end_d::text || ' 00:00:00+00', part);
-        PERFORM set_config('audit.partition_move', 'off', true);
         EXECUTE format(
             'ALTER TABLE audit_events ATTACH PARTITION %I FOR VALUES FROM (%L) TO (%L)',
             part, start_d::text || ' 00:00:00+00', end_d::text || ' 00:00:00+00');
@@ -59,10 +61,6 @@ $$ LANGUAGE plpgsql;
 
 CREATE FUNCTION audit_reject_mutation() RETURNS trigger AS $$
 BEGIN
-    IF TG_OP = 'DELETE' AND TG_TABLE_NAME = 'audit_events_default'
-       AND current_setting('audit.partition_move', true) = 'on' THEN
-        RETURN OLD;
-    END IF;
     RAISE EXCEPTION 'audit_events is append-only (% rejected)', TG_OP
         USING ERRCODE = 'integrity_constraint_violation';
 END;

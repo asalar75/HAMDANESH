@@ -8,7 +8,6 @@ a scope/organization mismatch all deny. Authorisation for sensitive operations i
 from __future__ import annotations
 
 import logging
-import re
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -90,12 +89,11 @@ def _event(kind: str, **fields) -> None:
     )
 
 
-_ROLE_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
-
-
 def _safe_role(code) -> str:
-    """Caller-supplied role codes are untrusted: never let them make an audit write fail."""
-    return code if isinstance(code, str) and _ROLE_CODE_RE.match(code) else "invalid"
+    """Caller-supplied role codes are untrusted: only real catalog roles are echoed into audit
+    metadata; anything else becomes ``invalid`` (it must never make an audit write fail)."""
+    known = {r.code for r in catalog.ROLES} | set(catalog.FUTURE_ROLE_CODES)
+    return code if isinstance(code, str) and code in known else "invalid"
 
 
 def _audit(
@@ -249,10 +247,10 @@ def assign_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
             "denied",
             actor=actor,
             target=target,
-            role=role.code,
+            role=_safe_role(role.code),
             why="approval_required",
         )
-        _privilege_security("warning", actor, role=role.code, why="direct_grant_denied")
+        _privilege_security("warning", actor, role=_safe_role(role.code), why="direct_grant_denied")
         raise ApprovalRequired(role.code)
     with transaction.atomic():
         result = _create_grant(
@@ -265,11 +263,17 @@ def assign_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
                 actor=actor,
                 target=target,
                 strict=True,
-                role=role.code,
+                role=_safe_role(role.code),
                 grant_id=result.grant_id,
             )
     if result.created:
-        _event("role_granted", actor=actor, target=target, role=role.code, grant=result.grant_id)
+        _event(
+            "role_granted",
+            actor=actor,
+            target=target,
+            role=_safe_role(role.code),
+            grant=result.grant_id,
+        )
     return result
 
 
@@ -302,12 +306,17 @@ def assign_role_as_system(*, target_user_id, role_code: str, reason: str) -> Gra
                 "success",
                 target=target,
                 strict=True,
-                role=role.code,
+                role=_safe_role(role.code),
                 grant_id=result.grant_id,
                 via="system",
             )
     if result.created:
-        _event("role_granted_system", target=target, role=role.code, reason=reason.strip()[:64])
+        _event(
+            "role_granted_system",
+            target=target,
+            role=_safe_role(role.code),
+            reason=reason.strip()[:64],
+        )
     return result
 
 
@@ -353,7 +362,7 @@ def revoke_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
                 actor=actor,
                 target=target,
                 strict=True,
-                role=role_code,
+                role=_safe_role(role_code),
             )
     if updated:
         _event("role_revoked", actor=actor, target=target, role=role_code)
@@ -501,7 +510,7 @@ def request_privileged_change(
                 actor=actor,
                 target=target,
                 strict=True,
-                role=role.code,
+                role=_safe_role(role.code),
                 change=action,
                 request_id=req.id,
             )
@@ -517,7 +526,13 @@ def request_privileged_change(
             status=RoleChangeRequest.Status.PENDING,
         )
         return ChangeRequestResult(existing.id, False)
-    _event("privileged_change_requested", actor=actor, target=target, role=role.code, action=action)
+    _event(
+        "privileged_change_requested",
+        actor=actor,
+        target=target,
+        role=_safe_role(role.code),
+        action=action,
+    )
     return ChangeRequestResult(req.id, True)
 
 
@@ -614,7 +629,7 @@ def _approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
             actor=approver,
             target=req.target_user_id,
             strict=True,
-            role=req.role.code,
+            role=_safe_role(req.role.code),
             change=req.action,
             request_id=rid,
             requested_by=req.requested_by_id,
@@ -624,10 +639,14 @@ def _approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
         requested_by=req.requested_by_id,
         approved_by=approver,
         target=req.target_user_id,
-        role=req.role.code,
+        role=_safe_role(req.role.code),
         action=req.action,
     )
     _privilege_security(
-        "info", req.target_user_id, role=req.role.code, change=req.action, request_id=rid
+        "info",
+        req.target_user_id,
+        role=_safe_role(req.role.code),
+        change=req.action,
+        request_id=rid,
     )
     return row_id

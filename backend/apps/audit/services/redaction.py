@@ -13,14 +13,14 @@ offending value (the value could be the secret itself).
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from collections.abc import Callable
 from typing import Any
 
+from apps.rbac.services import catalog
+
 MAX_JSON_BYTES = 2048
 MAX_COUNTER = 1000
-_ROLE_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 
 
 class AuditValidationError(ValueError):
@@ -46,8 +46,14 @@ def _uuid(value: Any) -> str:
     raise ValueError
 
 
+# Closed set: the catalog's real roles, the reserved future roles, and the ``invalid`` marker
+# that call sites use for an unrecognised caller-supplied code. Anything else is rejected, so a
+# one-word lowercase name (``ali``, ``tehran``) cannot be smuggled in as a "role".
+ROLE_VALUES = frozenset({r.code for r in catalog.ROLES} | set(catalog.FUTURE_ROLE_CODES))
+
+
 def _role(value: Any) -> str:
-    if isinstance(value, str) and _ROLE_RE.match(value):
+    if isinstance(value, str) and (value in ROLE_VALUES or value == "invalid"):
         return value
     raise ValueError
 
