@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.common.api.serializers import ErrorResponseSerializer
 from apps.common.exceptions import ApiError
-from apps.identity.services import auth, otp, ratelimit, sessions
+from apps.identity.services import auth, otp, profile, ratelimit, sessions
 from apps.identity.services.delivery import OtpDeliveryUnavailable
 from apps.rbac.services import access
 
@@ -18,6 +18,8 @@ from .serializers import (
     OtpRequestResponseSerializer,
     OtpRequestSerializer,
     OtpVerifySerializer,
+    ProfileResponseSerializer,
+    ProfileUpdateSerializer,
     RefreshRequestSerializer,
     RefreshResponseSerializer,
     SessionListResponseSerializer,
@@ -246,3 +248,45 @@ class SessionDetailView(_Authenticated):
         ):
             raise ApiError("not_found", "یافت نشد.", status_code=404)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeView(_Authenticated):
+    """GET/PATCH /api/v1/me — the caller's own profile (no id in the URL, so no IDOR surface)."""
+
+    @extend_schema(
+        operation_id="me_get",
+        summary="پروفایل من",
+        responses={
+            200: ProfileResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+        },
+        tags=["me"],
+    )
+    def get(self, request):
+        return Response({"data": profile.read_profile(request.user)})
+
+    @extend_schema(
+        operation_id="me_update",
+        summary="ویرایش پروفایل من",
+        request=ProfileUpdateSerializer,
+        responses={
+            200: ProfileResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+        },
+        tags=["me"],
+    )
+    def patch(self, request):
+        serializer = ProfileUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user, _changed = profile.update_profile(
+                user_id=request.user.id, changes=dict(serializer.validated_data)
+            )
+        except sessions.AccountRestricted as exc:
+            raise ApiError(
+                "account_restricted", "دسترسی این حساب محدود شده است.", status_code=403
+            ) from exc
+        return Response({"data": profile.read_profile(user)})

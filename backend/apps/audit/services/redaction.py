@@ -64,6 +64,23 @@ def _counter(value: Any) -> int:
     return value
 
 
+# Mirror of identity.services.profile.EDITABLE_FIELDS (audit must not import identity; a test
+# asserts both lists stay identical).
+PROFILE_FIELD_NAMES = frozenset(
+    {"display_name", "first_name", "last_name", "bio", "locale", "timezone"}
+)
+
+
+def _field_names(value: Any) -> str:
+    """Comma-joined, sorted, unique NAMES of editable profile fields - never their values."""
+    if not isinstance(value, str) or not value:
+        raise ValueError
+    names = value.split(",")
+    if names != sorted(set(names)) or not set(names) <= PROFILE_FIELD_NAMES:
+        raise ValueError
+    return value
+
+
 # key -> validator. Closed vocabularies only; nothing here can carry a person's data.
 FIELDS: dict[str, Callable[[Any], Any]] = {
     "role": _role,  # a role code (``invalid`` when the caller's code was not a valid one)
@@ -89,6 +106,7 @@ FIELDS: dict[str, Callable[[Any], Any]] = {
     "reason": _enum("phone_locked", "resend_cooldown", "phone_daily_cap", "ip_hourly_cap"),
     "action": _enum("session_revoked"),
     "attempts": _counter,
+    "changed_fields": _field_names,
     "grant_id": _uuid,
     "request_id": _uuid,
     "requested_by": _uuid,

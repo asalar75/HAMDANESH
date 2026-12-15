@@ -1,0 +1,35 @@
+# گزارش Phase 02 — گام ششم: M2.6 (پروفایل کاربر و `/api/v1/me`)
+
+> وضعیت: Draft PR (شاخهٔ `hamdanesh-phase-02-m2.6`، پایه `main` = `6e02819e8b5812b024b98ddabef420a5bf84b753`)؛ COMPLETE نیست تا بازبینی و ادغام. شناسه‌های CI در §7 (به‌روزرسانی در PR).
+
+## 1. دامنه (طبق `docs/prompts/PHASE-02-EXECUTION-M2.6.md`)
+فقط Backend: `GET /api/v1/me` و `PATCH /api/v1/me`. **بدون migration** (ستون‌های پروفایل از Phase 02 M2.1 در `identity_users` موجودند). `DELETE /me` پیاده نشد (شکاف مستند، P-28).
+
+## 2. ساخته‌شده
+- `apps/identity/services/profile.py`: `read_profile` (فهرست بستهٔ خروجی؛ نقش‌ها از `rbac.active_role_codes`) و `update_profile` (یک تراکنش: قفل ردیف کاربر جاری، diff، نوشتن، رویداد audit strict؛ no-op ⇒ نه نوشتن و نه رویداد؛ حساب محدود/حذف‌شده ⇒ `AccountRestricted`؛ فیلد غیرمجاز ⇒ `ForbiddenField` در لایهٔ service نیز).
+- `apps/identity/api`: `MeView`، `ProfileUpdateSerializer` (متن فقط‌رشته‌ای، trim، رد کاراکتر کنترلی، طول، `locale`/`timezone`، رد فیلد ناشناخته/فقط‌خواندنی با `details[].field`)، `ProfileSerializer`، مسیر `me`.
+- Audit: رویداد `identity.profile.update` از پورت `apps.common.contracts.audit` (بدون import از `apps.audit`)، فقط `changed_fields` (کلید جدید allowlist با اعتبارسنج بستهٔ نام فیلدها؛ نه مقدار).
+
+## 3. مدل تهدید
+| تهدید | کنترل |
+|---|---|
+| IDOR | هیچ شناسه‌ای در URL/body/query/header خوانده نمی‌شود؛ `user_id` فقط از توکن احراز‌شده؛ تست با تلاش با شناسهٔ کاربر دیگر در هر چهار مسیر |
+| Mass assignment | serializer صریح، رد هر کلید خارج از ۶ فیلد (از جمله `status`, `roles`, `is_staff`, `phone`, `country_code`, `avatar_file_id`, `id`)، و تکرار همان رد در service؛ یک کلید ممنوع کل درخواست را بی‌اثر می‌کند |
+| افشای دادهٔ حساس | پاسخ فهرست بسته؛ بدون شمارهٔ خام/وضعیت/`is_staff` (P-26) |
+| نشت PII به audit | فقط نام فیلد؛ تست dump جدول audit |
+| حساب محدود | `403 account_restricted` (مسیر موجود auth) + بازبینی در service زیر قفل |
+| دور زدن audit | رویداد موفق strict و هم‌تراکنش؛ شکست ثبت ⇒ تغییر rollback |
+
+## 4. تصمیم‌های پیشنهادی (تأیید نشده؛ DECISIONS §2)
+P-26 (بدون شمارهٔ خام در پاسخ)، P-27 (قواعد PATCH: سقف `bio`=1000، الگوی `locale`، `country_code` فقط‌خواندنی)، P-28 (`DELETE /me` پیاده نشد؛ OQ-LEGAL-PRIVACY)، P-29 (audit فقط نام فیلد). هیچ OQ/P تأییدنشده‌ای بسته نشد.
+
+## 5. تست‌ها
+تست‌های جدید: `tests/api/test_me_api.py` (401/403، شکل پاسخ، PATCH موفق/پاک‌کردن، ~۲۴ ورودی نامعتبر، ۱۶ فیلد فقط‌خواندنی/ناشناخته، IDOR، `DELETE`⇒405، audit بدون PII، no-op، OpenAPI)، `tests/integration/test_profile_service.py` (اتمیک بودن، rollback بیرونی، شکست audit، همزمانی، حساب محدود/حذف‌شده، تطابق فهرست فیلدها با allowlist audit)، به‌اضافهٔ مجموعهٔ قبلی. محلی (PostgreSQL 16.15/Redis): 599 PASS؛ ruff/format/mypy/import-linter (11)/`makemigrations --check`/`spectacular --fail-on-warn` سبز.
+
+## 6. محدودیت‌ها و موارد باز
+- `DELETE /me`، تغییر شمارهٔ تلفن، آواتار: خارج از M2.6 (P-28 / Phase 03).
+- rate-limit مخصوص `/me` اضافه نشد (جدول API «پیشنهادی» است؛ زیرساخت عمومی احراز‌شده هنوز نیست).
+- `bio` تا ۱۰۰۰ نویسه (پیشنهاد P-27)؛ سیاست محتوای آزاد (لینک/HTML) در این مرحله اعمال نمی‌شود و باید هنگام نمایش در کلاینت escape شود.
+
+## 7. CI
+(پس از اجرا تکمیل می‌شود.)

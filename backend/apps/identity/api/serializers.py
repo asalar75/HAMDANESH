@@ -1,3 +1,7 @@
+import re
+import unicodedata
+import zoneinfo
+
 from rest_framework import serializers
 
 from apps.identity.services.otp import SUPPORTED_PURPOSES
@@ -87,3 +91,124 @@ class SessionItemSerializer(serializers.Serializer):
 
 class SessionListResponseSerializer(serializers.Serializer):
     data = SessionItemSerializer(many=True)
+
+
+# ----------------------------------------------------------------------------- /me (M2.6)
+_LOCALE_RE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
+_BIO_MAX = 1000  # DB column is unbounded text; the cap is a proposal (docs/DECISIONS.md §2)
+
+
+class _StrictText(serializers.CharField):
+    """Text field that accepts ONLY JSON strings (DRF's CharField would coerce 123 -> "123"),
+    trims, refuses control/surrogate characters, maps blank to ``None`` when nullable."""
+
+    default_error_messages = {
+        "invalid": "مقدار باید متن باشد.",
+        "max_length": "طول مقدار بیش از حد مجاز است.",
+        "control_chars": "کاراکتر غیرمجاز.",
+        "null": "این فیلد نمی‌تواند خالی باشد.",
+    }
+
+    def __init__(self, *, multiline: bool = False, **kwargs):
+        self.multiline = multiline
+        super().__init__(**kwargs)
+        self.validators: list = []  # length is enforced in to_internal_value (None must stay valid)
+
+    def run_validation(self, data=serializers.empty):
+        if data is None:
+            if not self.allow_null:
+                self.fail("null")
+            return None
+        # bypass CharField's blank handling: blank is normalised in to_internal_value
+        return serializers.Field.run_validation(self, data)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        value = data.strip()
+        allowed = ("\n", "\t", "\r") if self.multiline else ()
+        for ch in value:
+            if unicodedata.category(ch) in ("Cc", "Cs") and ch not in allowed:
+                self.fail("control_chars")
+        if len(value) > self.max_length:
+            self.fail("max_length")
+        if not value:
+            if not self.allow_null:
+                self.fail("null")
+            return None
+        return value
+
+
+class ProfileUpdateSerializer(serializers.Serializer):
+    """PATCH /me body. Unknown AND read-only fields are refused (no silent mass assignment)."""
+
+    display_name = _StrictText(max_length=120, required=False, allow_null=True)
+    first_name = _StrictText(max_length=80, required=False, allow_null=True)
+    last_name = _StrictText(max_length=80, required=False, allow_null=True)
+    bio = _StrictText(max_length=_BIO_MAX, multiline=True, required=False, allow_null=True)
+    locale = _StrictText(max_length=10, required=False, allow_null=False)
+    timezone = _StrictText(max_length=64, required=False, allow_null=False)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict):
+            raise serializers.ValidationError(
+                {
+                    "non_field_errors": [
+                        serializers.ErrorDetail("بدنه باید یک شیء JSON باشد.", "invalid")
+                    ]
+                }
+            )
+        errors = {
+            str(key): [
+                serializers.ErrorDetail(
+                    "فیلد ناشناخته یا غیرقابل‌ویرایش.",
+                    code="read_only" if key in _READ_ONLY_NAMES else "unknown_field",
+                )
+            ]
+            for key in data
+            if key not in self.fields
+        }
+        if errors:
+            raise serializers.ValidationError(errors)
+        if not data:
+            raise serializers.ValidationError(
+                {"non_field_errors": [serializers.ErrorDetail("حداقل یک فیلد لازم است.", "empty")]}
+            )
+        return super().to_internal_value(data)
+
+    def validate_locale(self, value):
+        if not _LOCALE_RE.match(value):
+            raise serializers.ValidationError("locale نامعتبر است.", code="invalid_locale")
+        return value
+
+    def validate_timezone(self, value):
+        if value not in zoneinfo.available_timezones():
+            raise serializers.ValidationError("timezone نامعتبر است.", code="invalid_timezone")
+        return value
+
+
+_READ_ONLY_NAMES = frozenset(
+    {
+        "id", "phone", "phone_e164", "phone_verified", "status", "roles", "is_staff",
+        "country_code", "avatar_file_id", "created_at", "updated_at", "last_login_at",
+        "deleted_at",
+    }
+)  # fmt: skip
+
+
+class ProfileSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    display_name = serializers.CharField(allow_null=True)
+    first_name = serializers.CharField(allow_null=True)
+    last_name = serializers.CharField(allow_null=True)
+    bio = serializers.CharField(allow_null=True)
+    locale = serializers.CharField()
+    timezone = serializers.CharField()
+    country_code = serializers.CharField()
+    phone_verified = serializers.BooleanField()
+    roles = serializers.ListField(child=serializers.CharField())
+    created_at = serializers.DateTimeField()
+
+
+class ProfileResponseSerializer(serializers.Serializer):
+    data = ProfileSerializer()

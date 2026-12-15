@@ -137,8 +137,10 @@ POST /api/v1/auth/otp/verify
 ```
 
 ### 9.2 کاربران و پروفایل 🟢
-- 🔒 `GET /api/v1/me` · `PATCH /api/v1/me`
-- 🔒 `DELETE /api/v1/me` (درخواست غیرفعال‌سازی)
+- 🔒 `GET /api/v1/me` · `PATCH /api/v1/me` — **پیاده‌شده در M2.6.** احراز Bearer الزامی؛ فقط رکورد کاربر جاری (شناسه از توکن، نه از ورودی). حساب `suspended/banned/deactivated` ⇒ `403 account_restricted`.
+  - پاسخ `{"data": {id, display_name, first_name, last_name, bio, locale, timezone, country_code, phone_verified, roles, created_at}}` (فهرست بسته؛ بدون شمارهٔ خام، وضعیت، `is_staff`؛ P-26).
+  - `PATCH`: فقط `display_name, first_name, last_name, bio, locale, timezone` (P-27)؛ فیلد ناشناخته/فقط‌خواندنی ⇒ `400 validation_error` با `details[].field` و هیچ تغییری؛ بدنهٔ خالی/غیرشیء ⇒ `400`؛ مقدار غیرمتنی، کاراکتر کنترلی، طول بیش از حد، `locale`/`timezone` نامعتبر ⇒ `400`؛ `null`/رشتهٔ خالی فیلدهای اختیاری را پاک می‌کند؛ پاسخ `200` با پروفایل به‌روز.
+- 🔒 `DELETE /api/v1/me` (درخواست غیرفعال‌سازی) — **پیاده نشده (M2.6)؛ قرارداد نیازمند تصمیم (P-28)؛ فعلاً `405`.**
 - 🔜 `GET/PUT /api/v1/me/notification-preferences` (پس از MVP؛ همراه Push/SMS؛ D-21)
 - 🔜 `POST /api/v1/me/devices` (ثبت push token؛ پس از MVP؛ D-21)
 
