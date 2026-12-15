@@ -274,3 +274,30 @@ def test_security_event_for_every_declared_kind_is_storable():
         port.emit_security_event(port.SecurityEventData(kind=kind, severity="info"), strict=True)
     assert SecurityEvent.objects.count() == len(port.SECURITY_KINDS)
     json.dumps(list(SecurityEvent.objects.values_list("details", flat=True)))
+
+
+@pytest.mark.parametrize(
+    "hostile", ["A" * 40, "9123456789", "x" * 300, "+989121234567", "Bad Role"]
+)
+def test_hostile_role_code_cannot_suppress_the_denied_event(hostile):
+    nobody, target = make_user(), make_user()
+    with pytest.raises(access.AccessDenied):
+        access.assign_role(actor_id=nobody.id, target_user_id=target.id, role_code=hostile)
+    with pytest.raises(access.AccessDenied):
+        access.revoke_role(actor_id=nobody.id, target_user_id=target.id, role_code=hostile)
+    denied = events(outcome="denied")
+    assert len(denied) == 2 and all(e.metadata["role"] == "invalid" for e in denied)
+    assert hostile not in dump()
+
+
+def test_user_agent_control_characters_never_break_a_strict_event():
+    from apps.common import request_context
+
+    tokens = request_context.set_client_info("203.0.113.1", "evil\x00agent\n/1.0")
+    try:
+        boss = make_actor(["rbac.role.grant"])
+        access.assign_role(actor_id=boss.id, target_user_id=make_user().id, role_code="expert")
+    finally:
+        request_context.reset_client_info(tokens)
+    (e,) = events("rbac.role.grant", "success")
+    assert e.user_agent == "evilagent/1.0"

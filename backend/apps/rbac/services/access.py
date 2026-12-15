@@ -8,6 +8,7 @@ a scope/organization mismatch all deny. Authorisation for sensitive operations i
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -75,11 +76,26 @@ class GrantResult:
     created: bool
 
 
+def _log_safe(value) -> str:
+    """One line, bounded: caller-supplied values must not forge log lines."""
+    return "".join(c if c.isprintable() else "?" for c in str(value))[:80]
+
+
 def _event(kind: str, **fields) -> None:
     # Structured log line (kept in addition to the durable audit rows written by ``_audit``).
     logger.warning(
-        "security_event kind=%s %s", kind, " ".join(f"{k}={v}" for k, v in fields.items())
+        "security_event kind=%s %s",
+        kind,
+        " ".join(f"{k}={_log_safe(v)}" for k, v in fields.items()),
     )
+
+
+_ROLE_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
+
+
+def _safe_role(code) -> str:
+    """Caller-supplied role codes are untrusted: never let them make an audit write fail."""
+    return code if isinstance(code, str) and _ROLE_CODE_RE.match(code) else "invalid"
 
 
 def _audit(
@@ -219,7 +235,7 @@ def assign_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
             "denied",
             actor=actor,
             target=target,
-            role=role_code,
+            role=_safe_role(role_code),
             why="no_permission",
         )
         raise AccessDenied()
@@ -268,7 +284,13 @@ def assign_role_as_system(*, target_user_id, role_code: str, reason: str) -> Gra
         raise AccessDenied()
     if role_code not in catalog.SYSTEM_ASSIGNABLE_ROLE_CODES:
         _event("system_grant_denied", target=target, role=role_code)
-        _audit("rbac.role.grant", "denied", target=target, role=role_code, why="system_not_allowed")
+        _audit(
+            "rbac.role.grant",
+            "denied",
+            target=target,
+            role=_safe_role(role_code),
+            why="system_not_allowed",
+        )
         raise AccessDenied()
     role = _role(role_code)
     _check_scope(role, None)
@@ -299,7 +321,7 @@ def revoke_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
             "denied",
             actor=actor,
             target=target,
-            role=role_code,
+            role=_safe_role(role_code),
             why="no_permission",
         )
         raise AccessDenied()
@@ -310,10 +332,12 @@ def revoke_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
             "denied",
             actor=actor,
             target=target,
-            role=role_code,
+            role=_safe_role(role_code),
             why="approval_required",
         )
-        _privilege_security("warning", actor, role=role_code, why="direct_revoke_denied")
+        _privilege_security(
+            "warning", actor, role=_safe_role(role_code), why="direct_revoke_denied"
+        )
         raise ApprovalRequired(role_code)
     with transaction.atomic():
         updated = UserRole.objects.filter(
@@ -412,11 +436,17 @@ def request_privileged_change(
             "denied",
             actor=actor,
             target=target,
-            role=role_code,
-            change=action,
+            role=_safe_role(role_code),
+            change=_safe_role(action),
             why="no_permission",
         )
-        _privilege_security("warning", actor, role=role_code, change=action, why="request_denied")
+        _privilege_security(
+            "warning",
+            actor,
+            role=_safe_role(role_code),
+            change=_safe_role(action),
+            why="request_denied",
+        )
         raise AccessDenied()
     if actor == target:
         _event("privileged_self_elevation_denied", actor=actor, role=role_code, action=action)
@@ -425,11 +455,17 @@ def request_privileged_change(
             "denied",
             actor=actor,
             target=target,
-            role=role_code,
-            change=action,
+            role=_safe_role(role_code),
+            change=_safe_role(action),
             why="self_target",
         )
-        _privilege_security("critical", actor, role=role_code, change=action, why="self_elevation")
+        _privilege_security(
+            "critical",
+            actor,
+            role=_safe_role(role_code),
+            change=_safe_role(action),
+            why="self_elevation",
+        )
         raise AccessDenied()
     role = _role(role_code)
     if role.code not in catalog.PRIVILEGED_ROLE_CODES:

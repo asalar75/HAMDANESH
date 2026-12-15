@@ -46,6 +46,13 @@ def _ip() -> str | None:
         return None
 
 
+def _clean_ua(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    cleaned = "".join(ch for ch in raw if ch.isprintable())[:255]  # drops NUL/control chars
+    return cleaned or None
+
+
 def _request_uuid() -> uuid.UUID | None:
     try:
         return uuid.UUID(get_request_id())  # non-UUID request ids (header-supplied) are not stored
@@ -86,7 +93,7 @@ def record_event(
         target_type=target_type,
         target_id=_uuid(target_id, "target_id"),
         ip=_ip(),
-        user_agent=get_user_agent(),
+        user_agent=_clean_ua(get_user_agent()),
         request_id=_request_uuid(),
         outcome=outcome,
         metadata=clean or None,

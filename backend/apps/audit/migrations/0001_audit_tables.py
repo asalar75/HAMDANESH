@@ -36,7 +36,10 @@ DECLARE
     end_d date := (date_trunc('month', month) + interval '1 month')::date;
     part text := format('audit_events_y%sm%s', to_char(start_d, 'YYYY'), to_char(start_d, 'MM'));
 BEGIN
-    IF to_regclass(part) IS NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext('audit_ensure_partition'));  -- serialise concurrent runs
+    -- pg_class (fresh snapshot after the lock) rather than to_regclass (may miss a racing commit)
+    IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = part
+                   AND relnamespace = current_schema()::regnamespace) THEN
         -- rows already in the DEFAULT partition for this range would block the attach; move them
         -- (the only sanctioned DELETE: default partition, inside this function, flag is local).
         EXECUTE format('CREATE TABLE %I (LIKE audit_events INCLUDING ALL)', part);

@@ -14,7 +14,7 @@ from apps.common import request_context
 from apps.rbac.services import access
 from tests.rbac_helpers import grant_direct, make_actor, make_user, seed
 
-pytestmark = [pytest.mark.integration, pytest.mark.django_db]
+pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
 
 @pytest.fixture(autouse=True)
@@ -326,3 +326,25 @@ def test_blocklist_db_checks():
         BlocklistEntry.objects.create(
             kind="bad", value_hash="a" * 64, reason="r", created_at=timezone.now()
         )
+
+
+def test_concurrent_partition_creation_is_serialised():
+    import threading
+
+    from django.db import connections
+
+    month = dt.date(2045, 7, 1)
+    errors = []
+
+    def work():
+        try:
+            partitions.ensure_partitions(0, start=month)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=work) for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join(20) for t in threads]
+    assert not errors and partitions.partition_exists(month)

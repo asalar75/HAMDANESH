@@ -100,3 +100,27 @@ def test_uuid_strings_are_allowed_but_not_arbitrary_long_dashed_strings():
     assert sanitize({"session_id": str(uuid.uuid4())})
     with pytest.raises(AuditValidationError):
         sanitize({"note": str(uuid.uuid4()) + "-extra-secret-material"})
+
+
+@pytest.mark.parametrize("value", [9123456789, 123456, 4111111111111111, -123456, 10**5])
+def test_large_integers_cannot_smuggle_otps_phones_or_cards(value):
+    with pytest.raises(AuditValidationError):
+        sanitize({"count": value})
+    assert sanitize({"count": 99_999}) == {"count": 99_999}
+
+
+@pytest.mark.parametrize(
+    "value", ["0912 345 6789", "+98-912-345-6789", "(0912)345.6789", "۰۹۱۲۳۴۵۶۷۸۹", "١٢٣٤٥٦"]
+)
+def test_formatted_and_non_latin_digit_values_are_rejected(value):
+    with pytest.raises(AuditValidationError):
+        sanitize({"note": value})
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["email", "user_email", "address", "sheba", "iban", "nid", "ip", "full_name", "birth_date"],
+)
+def test_more_pii_key_names_are_forbidden(key):
+    with pytest.raises(AuditValidationError):
+        sanitize({key: "x"})
