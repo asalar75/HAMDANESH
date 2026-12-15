@@ -18,6 +18,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.common.contracts import audit as audit_port
 from apps.identity.models import OtpChallenge, User
 from apps.rbac.services import access as rbac_access
 
@@ -69,6 +70,12 @@ def _fingerprint(value: str | None) -> str | None:
     return hashlib.sha256(value.encode()).hexdigest() if value else None
 
 
+def _security(kind: str, severity: str, **details) -> None:
+    audit_port.emit_security_event(
+        audit_port.SecurityEventData(kind=kind, severity=severity, details=details)
+    )
+
+
 def request_otp(
     *, phone_e164: str, purpose: str, ip: str | None, device_fingerprint: str | None = None
 ) -> OtpIssued:
@@ -77,7 +84,11 @@ def request_otp(
         raise ValueError("unsupported OTP purpose")
     delivery = get_delivery()
     delivery.ensure_available()  # fail closed BEFORE spending rate-limit budget / creating rows
-    ratelimit.check_request_allowed(phone_e164, ip)  # raises Limited / RateLimitBackendDown
+    try:
+        ratelimit.check_request_allowed(phone_e164, ip)  # raises Limited / RateLimitBackendDown
+    except ratelimit.Limited as exc:
+        _security("rate_limited", "warning", scope="otp_request", reason=str(exc.reason)[:40])
+        raise
 
     now = timezone.now()
     challenge_id = uuid.uuid4()
@@ -113,6 +124,7 @@ def verify_otp(*, challenge_id: uuid.UUID, code: str) -> VerifiedPhone:
     outcome: str
     result: VerifiedPhone | None = None
     phone = ""
+    failed_attempts: int | None = None  # set only when a wrong code was really compared
     with transaction.atomic():
         challenge = OtpChallenge.objects.select_for_update().filter(id=challenge_id).first()
         if challenge is None or challenge.consumed_at is not None or challenge.expires_at <= now:
@@ -131,12 +143,18 @@ def verify_otp(*, challenge_id: uuid.UUID, code: str) -> VerifiedPhone:
             else:
                 challenge.save(update_fields=["attempts"])
                 outcome = "exceeded" if challenge.attempts >= challenge.max_attempts else "invalid"
+                failed_attempts = challenge.attempts
                 if outcome == "exceeded":
                     phone = challenge.phone_e164
     if outcome == "ok" and result is not None:
         return result
     if outcome == "restricted":
         raise AccountRestricted()
+    if failed_attempts is not None:  # one event per real wrong guess; never the code/phone
+        if outcome == "exceeded":
+            _security("otp_locked", "warning", attempts=failed_attempts)
+        else:
+            _security("otp_failed", "info", attempts=failed_attempts)
     if outcome == "exceeded":
         if phone:
             try:

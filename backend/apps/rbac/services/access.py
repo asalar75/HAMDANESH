@@ -17,6 +17,7 @@ from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.common.contracts import audit as audit_port
 from apps.rbac.models import Role, RoleChangeRequest, UserRole
 
 from . import catalog
@@ -75,9 +76,48 @@ class GrantResult:
 
 
 def _event(kind: str, **fields) -> None:
-    # Security events are log lines until the audit module (M2.5) exists.
+    # Structured log line (kept in addition to the durable audit rows written by ``_audit``).
     logger.warning(
         "security_event kind=%s %s", kind, " ".join(f"{k}={v}" for k, v in fields.items())
+    )
+
+
+def _audit(
+    action: str,
+    outcome: str,
+    *,
+    actor=None,
+    target=None,
+    strict: bool = False,
+    **metadata,
+) -> None:
+    """Write a durable audit row through the audit port.
+
+    ``strict=True`` is used for SUCCESS events of sensitive operations: the event is written in
+    the operation's own transaction and a failure aborts the operation (no unaudited privilege
+    change). Denied/error events are best-effort and can never mask the real authorization error.
+    """
+    audit_port.emit_audit_event(
+        audit_port.AuditEventData(
+            action=action,
+            outcome=outcome,
+            actor_user_id=_as_uuid(actor),
+            target_type="user",
+            target_id=_as_uuid(target),
+            metadata={k: v for k, v in metadata.items() if v is not None},
+        ),
+        strict=strict,
+    )
+
+
+def _privilege_security(severity: str, user_id, **details) -> None:
+    audit_port.emit_security_event(
+        audit_port.SecurityEventData(
+            kind="privilege_change",
+            severity=severity,
+            user_id=_as_uuid(user_id),
+            details={k: v for k, v in details.items() if v is not None},
+        )
     )
 
 
@@ -174,16 +214,44 @@ def assign_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
     actor, target = _as_uuid(actor_id), _as_uuid(target_user_id)
     if actor is None or target is None or not has_permission(actor, GRANT):
         _event("role_grant_denied", actor=actor_id, target=target_user_id, role=role_code)
+        _audit(
+            "rbac.role.grant",
+            "denied",
+            actor=actor,
+            target=target,
+            role=role_code,
+            why="no_permission",
+        )
         raise AccessDenied()
     role = _role(role_code)
     _check_scope(role, organization_id)
     if role.code in catalog.PRIVILEGED_ROLE_CODES:
         # P-24: never a single-actor grant (this also makes self-elevation impossible).
         _event("privileged_direct_grant_denied", actor=actor, target=target, role=role.code)
+        _audit(
+            "rbac.role.grant",
+            "denied",
+            actor=actor,
+            target=target,
+            role=role.code,
+            why="approval_required",
+        )
+        _privilege_security("warning", actor, role=role.code, why="direct_grant_denied")
         raise ApprovalRequired(role.code)
-    result = _create_grant(
-        target=target, role=role, organization_id=organization_id, granted_by=actor
-    )
+    with transaction.atomic():
+        result = _create_grant(
+            target=target, role=role, organization_id=organization_id, granted_by=actor
+        )
+        if result.created:  # an idempotent no-op writes no event (no duplicates on retry)
+            _audit(
+                "rbac.role.grant",
+                "success",
+                actor=actor,
+                target=target,
+                strict=True,
+                role=role.code,
+                grant_id=result.grant_id,
+            )
     if result.created:
         _event("role_granted", actor=actor, target=target, role=role.code, grant=result.grant_id)
     return result
@@ -200,10 +268,22 @@ def assign_role_as_system(*, target_user_id, role_code: str, reason: str) -> Gra
         raise AccessDenied()
     if role_code not in catalog.SYSTEM_ASSIGNABLE_ROLE_CODES:
         _event("system_grant_denied", target=target, role=role_code)
+        _audit("rbac.role.grant", "denied", target=target, role=role_code, why="system_not_allowed")
         raise AccessDenied()
     role = _role(role_code)
     _check_scope(role, None)
-    result = _create_grant(target=target, role=role, organization_id=None, granted_by=None)
+    with transaction.atomic():
+        result = _create_grant(target=target, role=role, organization_id=None, granted_by=None)
+        if result.created:
+            _audit(
+                "rbac.role.grant",
+                "success",
+                target=target,
+                strict=True,
+                role=role.code,
+                grant_id=result.grant_id,
+                via="system",
+            )
     if result.created:
         _event("role_granted_system", target=target, role=role.code, reason=reason.strip()[:64])
     return result
@@ -214,16 +294,43 @@ def revoke_role(*, actor_id, target_user_id, role_code: str, organization_id=Non
     actor, target = _as_uuid(actor_id), _as_uuid(target_user_id)
     if actor is None or target is None or not has_permission(actor, REVOKE):
         _event("role_revoke_denied", actor=actor_id, target=target_user_id, role=role_code)
+        _audit(
+            "rbac.role.revoke",
+            "denied",
+            actor=actor,
+            target=target,
+            role=role_code,
+            why="no_permission",
+        )
         raise AccessDenied()
     if role_code in catalog.PRIVILEGED_ROLE_CODES:
         _event("privileged_direct_revoke_denied", actor=actor, target=target, role=role_code)
+        _audit(
+            "rbac.role.revoke",
+            "denied",
+            actor=actor,
+            target=target,
+            role=role_code,
+            why="approval_required",
+        )
+        _privilege_security("warning", actor, role=role_code, why="direct_revoke_denied")
         raise ApprovalRequired(role_code)
-    updated = UserRole.objects.filter(
-        user_id=target,
-        role__code=role_code,
-        organization_id=organization_id,
-        revoked_at__isnull=True,
-    ).update(revoked_at=timezone.now())
+    with transaction.atomic():
+        updated = UserRole.objects.filter(
+            user_id=target,
+            role__code=role_code,
+            organization_id=organization_id,
+            revoked_at__isnull=True,
+        ).update(revoked_at=timezone.now())
+        if updated:
+            _audit(
+                "rbac.role.revoke",
+                "success",
+                actor=actor,
+                target=target,
+                strict=True,
+                role=role_code,
+            )
     if updated:
         _event("role_revoked", actor=actor, target=target, role=role_code)
     return updated == 1
@@ -245,10 +352,29 @@ def ensure_default_client_role(user_id) -> bool:
     role = Role.objects.filter(code="client").first()
     if role is None:
         logger.error("rbac_default_role_missing role=client (run `manage.py seed_rbac`)")
+        _audit(
+            "rbac.role.grant",
+            "error",
+            target=uid,
+            role="client",
+            via="default_on_login",
+            why="role_missing",
+        )
         return False
     if UserRole.objects.filter(user_id=uid, role=role, organization_id__isnull=True).exists():
         return False  # active, or revoked earlier: do not (re)grant
-    result = _create_grant(target=uid, role=role, organization_id=None, granted_by=None)
+    with transaction.atomic():
+        result = _create_grant(target=uid, role=role, organization_id=None, granted_by=None)
+        if result.created:
+            _audit(
+                "rbac.role.grant",
+                "success",
+                target=uid,
+                strict=True,
+                role="client",
+                grant_id=result.grant_id,
+                via="default_on_login",
+            )
     if result.created:
         _event("role_granted_system", target=uid, role="client", reason="default_on_login")
     return result.created
@@ -281,9 +407,29 @@ def request_privileged_change(
     needed = GRANT if action == RoleChangeRequest.Action.GRANT else REVOKE
     if actor is None or target is None or not has_permission(actor, needed):
         _event("privileged_change_request_denied", actor=actor_id, target=target_user_id)
+        _audit(
+            "rbac.role_change.request",
+            "denied",
+            actor=actor,
+            target=target,
+            role=role_code,
+            change=action,
+            why="no_permission",
+        )
+        _privilege_security("warning", actor, role=role_code, change=action, why="request_denied")
         raise AccessDenied()
     if actor == target:
         _event("privileged_self_elevation_denied", actor=actor, role=role_code, action=action)
+        _audit(
+            "rbac.role_change.request",
+            "denied",
+            actor=actor,
+            target=target,
+            role=role_code,
+            change=action,
+            why="self_target",
+        )
+        _privilege_security("critical", actor, role=role_code, change=action, why="self_elevation")
         raise AccessDenied()
     role = _role(role_code)
     if role.code not in catalog.PRIVILEGED_ROLE_CODES:
@@ -313,6 +459,16 @@ def request_privileged_change(
                 requested_at=now,
                 expires_at=now + timedelta(seconds=catalog.PRIVILEGED_CHANGE_TTL_SECONDS),
             )
+            _audit(
+                "rbac.role_change.request",
+                "success",
+                actor=actor,
+                target=target,
+                strict=True,
+                role=role.code,
+                change=action,
+                request_id=req.id,
+            )
     except IntegrityError as exc:
         # Only the "one live pending request" uniqueness means idempotency; anything else is a bug.
         constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
@@ -330,6 +486,42 @@ def request_privileged_change(
 
 
 def approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
+    """Public entry point: runs the approval and records DENIED/ERROR outside its transaction.
+
+    A denial raised inside the atomic block would roll back its own audit row, so denials are
+    recorded here, after the rollback. Success is recorded inside (strict, same transaction).
+    """
+    try:
+        return _approve_privileged_change(approver_id=approver_id, request_id=request_id)
+    except AccessDenied as exc:
+        why = getattr(exc, "audit_why", "no_permission")
+        _audit(
+            "rbac.role_change.approve",
+            "denied",
+            actor=approver_id,
+            request_id=_as_uuid(request_id),
+            why=why,
+        )
+        _privilege_security("warning", approver_id, why=f"approval_{why}")
+        raise
+    except (InvalidChangeRequest, NoChange) as exc:
+        _audit(
+            "rbac.role_change.approve",
+            "error",
+            actor=approver_id,
+            request_id=_as_uuid(request_id),
+            why=type(exc).__name__.lower(),
+        )
+        raise
+
+
+def _denied(why: str) -> AccessDenied:
+    exc = AccessDenied()
+    exc.audit_why = why
+    return exc
+
+
+def _approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
     """Step 2: a distinct authorised approver executes the pending change atomically.
 
     The approver is the AUTHENTICATED caller (``approver_id``), never a field of the request.
@@ -352,12 +544,12 @@ def approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
         needed = GRANT if req.action == RoleChangeRequest.Action.GRANT else REVOKE
         if approver in (req.requested_by_id, req.target_user_id):
             _event("privileged_approval_denied", approver=approver, request=rid, why="not_distinct")
-            raise AccessDenied()
+            raise _denied("not_distinct")
         if not has_permission(approver, needed) or not has_permission(req.requested_by_id, needed):
             _event(
                 "privileged_approval_denied", approver=approver, request=rid, why="no_permission"
             )
-            raise AccessDenied()
+            raise _denied("no_permission")
         if req.action == RoleChangeRequest.Action.GRANT:
             row_id = _create_grant(
                 target=req.target_user_id,
@@ -380,6 +572,17 @@ def approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
         req.approved_by_id = approver
         req.decided_at = now
         req.save(update_fields=["status", "approved_by", "decided_at"])
+        _audit(
+            "rbac.role_change.approve",
+            "success",
+            actor=approver,
+            target=req.target_user_id,
+            strict=True,
+            role=req.role.code,
+            change=req.action,
+            request_id=rid,
+            requested_by=req.requested_by_id,
+        )
     _event(
         "privileged_change_executed",
         requested_by=req.requested_by_id,
@@ -387,5 +590,8 @@ def approve_privileged_change(*, approver_id, request_id) -> uuid.UUID:
         target=req.target_user_id,
         role=req.role.code,
         action=req.action,
+    )
+    _privilege_security(
+        "info", req.target_user_id, role=req.role.code, change=req.action, request_id=rid
     )
     return row_id
