@@ -39,6 +39,8 @@ PERMISSIONS: dict[str, str] = {
     "rbac.role.read": "مشاهدهٔ نقش‌های فعال کاربران دیگر",
     "rbac.role.grant": "اعطای نقش به کاربر",
     "rbac.role.revoke": "لغو نقش کاربر",
+    # M2.5: defined but granted to NO role until the owner decides (open question for M2.8).
+    "audit.security_event.resolve": "رفع/بستن رویداد امنیتی",
 }
 
 # (role_code, permission_code). Owner decision P-24 (2026-12-14): ONLY super_admin holds the three

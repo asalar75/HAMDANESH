@@ -77,7 +77,7 @@ def test_scope_mismatch_organization_vs_platform():
 
 
 def test_only_super_admin_holds_role_management_permissions_and_nothing_else():
-    perms = set(catalog.PERMISSIONS)
+    perms = {p for p in catalog.PERMISSIONS if p.startswith("rbac.role.")}
     for code in (catalog.PRIVILEGED_ROLE_CODES - {"super_admin"}) | {"client", "expert"}:
         user = make_user()
         grant_direct(user, code)

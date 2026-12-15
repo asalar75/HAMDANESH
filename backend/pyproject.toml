@@ -119,3 +119,21 @@ type = "forbidden"
 source_modules = ["apps.identity", "apps.common"]
 forbidden_modules = ["apps.rbac.models", "apps.rbac.api"]
 allow_indirect_imports = true  # going through apps.rbac.services is exactly the allowed path
+
+[[tool.importlinter.contracts]]
+name = "audit layers: services -> models"
+type = "layers"
+layers = ["apps.audit.services", "apps.audit.models"]
+
+[[tool.importlinter.contracts]]
+name = "feature modules reach audit only through the shared-kernel port (never import apps.audit)"
+type = "forbidden"
+source_modules = ["apps.identity", "apps.rbac", "apps.common"]
+forbidden_modules = ["apps.audit"]
+
+[[tool.importlinter.contracts]]
+name = "audit uses rbac only through its services (no models/api) and not identity"
+type = "forbidden"
+source_modules = ["apps.audit"]
+forbidden_modules = ["apps.rbac.models", "apps.rbac.api", "apps.identity"]
+allow_indirect_imports = true

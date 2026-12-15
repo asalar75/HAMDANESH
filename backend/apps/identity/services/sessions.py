@@ -24,6 +24,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.common.contracts import audit as audit_port
 from apps.identity.models import RefreshTokenHistory, Session, User
 
 from . import tokens
@@ -55,6 +56,15 @@ class TokenPair:
 
 def _security_event(kind: str, *, session_id, user_id) -> None:
     logger.warning("security_event kind=%s session=%s user=%s", kind, session_id, user_id)
+    if kind == "refresh_reuse_detected":  # durable record via the audit port (best-effort)
+        audit_port.emit_security_event(
+            audit_port.SecurityEventData(
+                kind=kind,
+                severity="critical",
+                user_id=user_id,
+                details={"session_id": str(session_id), "action": "session_revoked"},
+            )
+        )
 
 
 def _issue(user: User, session: Session, refresh: str) -> TokenPair:

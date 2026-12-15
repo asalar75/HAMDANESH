@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.common",
     "apps.identity",
     "apps.rbac",
+    "apps.audit",
 ]
 
 MIDDLEWARE = [
