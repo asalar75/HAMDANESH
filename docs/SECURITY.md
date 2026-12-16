@@ -87,6 +87,7 @@
 ## 9. ثبت رویدادها و پایش
 
 - `audit_events` برای: دسترسی به مدارک، تغییر نقش، عملیات مالی/مدیریتی، تغییر وضعیت حساب، تصمیم‌های نظارت؛ شامل `actor`, `action`, `target`, `ip`, `request_id`, `outcome`.
+- **allowlist فیلدهای metadata/details (M2.5/M2.6):** فقط کلیدهای ثبت‌شده در `apps/audit/services/redaction.py::FIELDS` با مقدار enum/UUID/شمارنده؛ متن آزاد پذیرفته نمی‌شود. M2.6 کلید `changed_fields` (فقط نام فیلدهای پروفایل، مرتب و بدون تکرار) را افزود؛ مقدار فیلدها هرگز ثبت نمی‌شود.
 - `audit_security_events` برای رویدادهای امنیتی (OTP ناموفق، reuse refresh، rate limit، امضای نامعتبر webhook …).
 - لاگ برنامه: JSON ساخت‌یافته، بدون راز/OTP/توکن/PAN/متن مدارک؛ ماسک شمارهٔ موبایل.
 - هشدار خودکار: افزایش ناگهانی OTP ناموفق، خطای webhook، اختلاف reconciliation، دسترسی انبوه به مدارک.

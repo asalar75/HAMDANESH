@@ -9,6 +9,11 @@
 - `deploy/docker/Dockerfile.backend`، `deploy/compose/compose.dev.yml`، `.env.example`، `.gitignore`، `.pre-commit-config.yaml`، `.github/workflows/ci.yml` (lint، mypy، import-linter، تست با PostgreSQL/Redis، pip-audit، gitleaks `--redact`، build Docker).
 - تست‌ها: unit (22، اجرا و PASS)، integration/API (نوشته شده؛ NOT RUN).
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
+### Added — Phase 02 گام ششم: M2.6 پروفایل و `/me` (شاخهٔ `hamdanesh-phase-02-m2.6`، Draft PR؛ COMPLETE نیست)
+- `GET/PATCH /api/v1/me` (فهرست بستهٔ فیلدها، رد mass assignment، بدون IDOR، audit `identity.profile.update` فقط با نام فیلد)؛ بدون migration؛ `DELETE /me` پیاده نشد (P-28). پیشنهادهای P-26..P-29 در DECISIONS §2 (تأییدنشده). جزئیات: `docs/reports/PHASE-02-M2.6-REPORT.md`.
+- اصلاح مانع امنیتی بازبینی: سقف ۱۶KiB بدنهٔ `PATCH /me` اکنون با خواندن واقعی stream (حداکثر ۱۶KiB+۱ بایت) اعمال می‌شود، نه فقط `Content-Length`؛ تست‌های ASGI بدون/با Content-Length نادرست.
+- تست‌های WSGI (مسیر تولید Gunicorn) برای بدنهٔ بدون/نادرست `Content-Length`: fail-closed؛ chunked/بدون Content-Length در WSGI پشتیبانی نمی‌شود و مستند شد؛ همگام‌سازی §7 گزارش M2.6 با SHA/CIهای واقعی.
+
 ### Added — docs: دستور اجرای M2.6 (پروفایل و `/me`) — `docs/prompts/PHASE-02-EXECUTION-M2.6.md` (فقط مستندات؛ بدون کد؛ Issue #13)
 
 ### Added — Phase 02 گام پنجم: M2.5 audit پایه (PR #11، squash ادغام‌شده در `main`، 2026-12-15)

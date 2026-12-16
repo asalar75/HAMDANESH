@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.common.api.serializers import ErrorResponseSerializer
 from apps.common.exceptions import ApiError
-from apps.identity.services import auth, otp, ratelimit, sessions
+from apps.identity.services import auth, otp, profile, ratelimit, sessions
 from apps.identity.services.delivery import OtpDeliveryUnavailable
 from apps.rbac.services import access
 
@@ -18,10 +18,14 @@ from .serializers import (
     OtpRequestResponseSerializer,
     OtpRequestSerializer,
     OtpVerifySerializer,
+    ProfileResponseSerializer,
+    ProfileUpdateSerializer,
     RefreshRequestSerializer,
     RefreshResponseSerializer,
     SessionListResponseSerializer,
 )
+
+_ME_MAX_BODY_BYTES = 16 * 1024  # 6 short fields + bio<=1000 chars fit easily
 
 
 class OtpRequestView(APIView):
@@ -246,3 +250,70 @@ class SessionDetailView(_Authenticated):
         ):
             raise ApiError("not_found", "یافت نشد.", status_code=404)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _enforce_body_limit(request) -> None:
+    """Cap the PATCH body at ``_ME_MAX_BODY_BYTES`` by what is actually read, not by the header.
+
+    Content-Length is only a fast pre-check: it may be absent or wrong (chunked/streaming, ASGI,
+    proxies). The real guard reads at most limit+1 bytes from the stream; anything longer is 413
+    before any parser, serializer or service runs. The bounded bytes are then handed back to DRF
+    so it parses exactly what was read.
+    """
+    http_request = request._request
+    try:
+        declared = int(http_request.META.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        declared = 0
+    if declared > _ME_MAX_BODY_BYTES:
+        raise ApiError("payload_too_large", "حجم درخواست بیش از حد مجاز است.", status_code=413)
+    raw = http_request.read(_ME_MAX_BODY_BYTES + 1)
+    if len(raw) > _ME_MAX_BODY_BYTES:
+        raise ApiError("payload_too_large", "حجم درخواست بیش از حد مجاز است.", status_code=413)
+    http_request._body = raw  # DRF re-reads it via request.body (stream already consumed)
+    http_request.META["CONTENT_LENGTH"] = str(len(raw))
+
+
+class MeView(_Authenticated):
+    """GET/PATCH /api/v1/me — the caller's own profile (no id in the URL, so no IDOR surface)."""
+
+    @extend_schema(
+        operation_id="me_get",
+        summary="پروفایل من",
+        responses={
+            200: ProfileResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+        },
+        tags=["me"],
+    )
+    def get(self, request):
+        return Response({"data": profile.read_profile(request.user)})
+
+    @extend_schema(
+        operation_id="me_update",
+        summary="ویرایش پروفایل من",
+        request=ProfileUpdateSerializer,
+        responses={
+            200: ProfileResponseSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+        },
+        tags=["me"],
+    )
+    def patch(self, request):
+        _enforce_body_limit(request)
+        serializer = ProfileUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user, _changed = profile.update_profile(
+                user_id=request.user.id, changes=dict(serializer.validated_data)
+            )
+        except sessions.AccountRestricted as exc:
+            raise ApiError(
+                "account_restricted", "دسترسی این حساب محدود شده است.", status_code=403
+            ) from exc
+        except profile.UserNotFound as exc:  # removed between authentication and the update
+            raise ApiError("unauthenticated", "احراز هویت نامعتبر است.", status_code=401) from exc
+        return Response({"data": profile.read_profile(user)})
