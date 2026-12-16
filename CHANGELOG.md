@@ -11,6 +11,7 @@
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
 ### Added — docs: گزارش تصمیم‌یار و دستور اجرایی آیندهٔ M2.7 (Flutter؛ شاخهٔ `hamdanesh-phase-02-m2.7-decision-brief`، Draft PR؛ Issue #18)
 - `docs/reports/PHASE-02-M2.7-DECISION-BRIEF.md` (مقایسهٔ P-01، قرارداد زبان P-16، شواهد با تاریخ، تصمیم‌های نیازمند مالک) و `docs/prompts/PHASE-02-M2.7-EXECUTION.md` (مسدود تا تأیید صریح مالک). فقط مستندات؛ P-01/P-16 Approved نشدند؛ هیچ کد/وابستگی/CI تغییر نکرد.
+- `docs/architecture/PERFORMANCE-AND-UX-NFR.md`: ماتریس ۲۷ الزام کارایی/UX/مقیاس‌پذیری (دستور تکمیلی مالک در Issue #18) با تفکیک M2.7 از فازهای بعد، گزینه‌ها و ریسک‌ها؛ لینک از ARCHITECTURE §5، SRS و prompt M2.7. فقط مستندات؛ هیچ تصمیم تأییدشده‌ای نیست.
 
 ### Added — Phase 02 گام ششم: M2.6 پروفایل و `/me` — **ادغام‌شده** با PR #17 (merge commit `cd72e34763891e6f82f2e5ddcc59867047b8f759`؛ post-merge Run `49711381479` ۵/۵؛ 2026-12-16)
 - `GET/PATCH /api/v1/me` (فهرست بستهٔ فیلدها، رد mass assignment، بدون IDOR، audit `identity.profile.update` فقط با نام فیلد)؛ بدون migration؛ `DELETE /me` پیاده نشد (P-28). پیشنهادهای P-26..P-29 در DECISIONS §2 (تأییدنشده). جزئیات: `docs/reports/PHASE-02-M2.6-REPORT.md`.

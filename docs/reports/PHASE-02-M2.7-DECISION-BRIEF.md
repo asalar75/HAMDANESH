@@ -76,6 +76,7 @@
 ## 6. دامنهٔ دقیق M2.7 و معیارهای پذیرش (پس از تأیید مالک)
 **در دامنه:** `mobile/` (Flutter) شامل: ساختار app/core/features/l10n؛ HTTP client (Dio یا `http` — انتخاب نیازمند تأیید مجدد و ثبت در DECISIONS §2)، auth interceptor با refresh rotation، ذخیرهٔ توکن در `flutter_secure_storage`؛ تم/RTL؛ i18n با ARB؛ صفحات ورود OTP (با Fake)، و نمایش پروفایل (`GET /me`) و ویرایش پایه (`PATCH /me`)؛ تست‌های widget/golden برای صفحات اصلی RTL؛ CI موبایل (lint/test) **فقط با تأیید جدا**.
 **خارج از دامنه:** Admin (M2.8)، Phase 03، فیچرهای post-MVP، OTP واقعی، pinning/obfuscation (فاز انتشار)، شمسی‌سازی (OQ-CAL)، هویت بصری (OQ-BRAND).
+**الزامات غیرعملکردی (Issue #18، دستور تکمیلی مالک):** در M2.7 فقط PERF-01، 03، 09، 13، 16، 21، 23، 25 و طرح/baseline PERF-27 از [`docs/architecture/PERFORMANCE-AND-UX-NFR.md`](../architecture/PERFORMANCE-AND-UX-NFR.md) لازم‌اند؛ بقیه به فازهای API/جست‌وجو/فایل/استقرار یا پس از شواهد موکول شده‌اند.
 **معیار پذیرش پیشنهادی:** `flutter analyze` و `flutter test` سبز؛ golden RTL فارسی؛ ورود با OTP ساختگی و نگهداری نشست؛ توکن در secure storage و نه در لاگ؛ هیچ پیام/متن ثابت خارج از ARB؛ `pubspec.lock` موجود؛ هیچ راز در مخزن؛ CI سبز در push و pull_request روی HEAD نهایی.
 
 ## 7. تصمیم‌های نیازمند مالک (هیچ‌کدام اتخاذ نشده)

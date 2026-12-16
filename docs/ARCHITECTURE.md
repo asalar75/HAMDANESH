@@ -115,6 +115,8 @@ backend/
 
 ## 5. ساختار Mobile (Flutter، پیشنهادی)
 
+> الزامات کارایی/UX/مقیاس‌پذیری (ماتریس PERF-01..27، با تفکیک مرحله و اولویت): [`docs/architecture/PERFORMANCE-AND-UX-NFR.md`](architecture/PERFORMANCE-AND-UX-NFR.md) — سند برنامه‌ریزی؛ هیچ مورد بدون تأیید و شواهد اجرا نمی‌شود.
+
 ```
 mobile/lib/
   app/ (روتر، تم، RTL، localization)
