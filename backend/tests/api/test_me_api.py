@@ -327,3 +327,56 @@ def test_openapi_documents_both_methods_and_no_delete():
     assert comp["PatchedProfileUpdateRequest"]["properties"]["bio"]["maxLength"] == 1000
     assert {"200", "400", "401", "403"} <= set(me["patch"]["responses"])
     assert {"200", "401", "403"} <= set(me["get"]["responses"])
+
+
+def _asgi_patch(token, raw: bytes, *, content_length: str | None):
+    """PATCH through the ASGI request path; ``content_length=None`` sends a bare stream."""
+    from asgiref.sync import async_to_sync
+    from django.test import AsyncClient
+
+    class _Client(AsyncClient):
+        async def request(self, **scope):
+            scope["headers"] = [h for h in scope["headers"] if h[0] != b"content-length"]
+            if content_length is not None:
+                scope["headers"].append((b"content-length", content_length.encode()))
+            return await super().request(**scope)
+
+    return async_to_sync(_Client().patch)(
+        URL, raw, content_type="application/json", headers={"Authorization": f"Bearer {token}"}
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_oversized_streaming_body_without_content_length_is_413_before_any_parsing(monkeypatch):
+    from apps.identity.api import views
+
+    parsed = []
+    real = views.ProfileUpdateSerializer.__init__
+    monkeypatch.setattr(
+        views.ProfileUpdateSerializer,
+        "__init__",
+        lambda self, *a, **k: (parsed.append(1), real(self, *a, **k))[1],
+    )
+    user, token = make(display_name="keep")
+    big = json.dumps({"bio": "x" * 60_000}).encode()
+    r = _asgi_patch(token, big, content_length=None)
+    assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large"
+    assert not parsed  # the serializer was never constructed
+    assert User.objects.get(id=user.id).display_name == "keep" and not audit_rows()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_oversized_body_with_understated_content_length_is_413():
+    user, token = make(display_name="keep")
+    big = json.dumps({"bio": "x" * 60_000}).encode()
+    r = _asgi_patch(token, big, content_length="10")
+    assert r.status_code == 413
+    assert User.objects.get(id=user.id).display_name == "keep" and not audit_rows()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_small_streaming_body_without_content_length_still_works():
+    user, token = make()
+    r = _asgi_patch(token, json.dumps({"display_name": "stream"}).encode(), content_length=None)
+    assert r.status_code == 200, r.content
+    assert User.objects.get(id=user.id).display_name == "stream"

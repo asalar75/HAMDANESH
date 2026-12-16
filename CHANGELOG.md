@@ -11,6 +11,7 @@
 - `docs/DECISIONS.md` §1.2 (V-01..V-04 نسخه‌ها؛ V-04 در آن زمان PENDING؛ بخشی در 2026-12-12 حل شد، پایین را ببینید)، `docs/qa/PHASE-01-ENV-CHECKLIST.md`، `docs/reports/PHASE-01-REPORT.md`؛ به‌روزرسانی README، API، DATABASE، TESTING، DEPLOYMENT.
 ### Added — Phase 02 گام ششم: M2.6 پروفایل و `/me` (شاخهٔ `hamdanesh-phase-02-m2.6`، Draft PR؛ COMPLETE نیست)
 - `GET/PATCH /api/v1/me` (فهرست بستهٔ فیلدها، رد mass assignment، بدون IDOR، audit `identity.profile.update` فقط با نام فیلد)؛ بدون migration؛ `DELETE /me` پیاده نشد (P-28). پیشنهادهای P-26..P-29 در DECISIONS §2 (تأییدنشده). جزئیات: `docs/reports/PHASE-02-M2.6-REPORT.md`.
+- اصلاح مانع امنیتی بازبینی: سقف ۱۶KiB بدنهٔ `PATCH /me` اکنون با خواندن واقعی stream (حداکثر ۱۶KiB+۱ بایت) اعمال می‌شود، نه فقط `Content-Length`؛ تست‌های ASGI بدون/با Content-Length نادرست.
 
 ### Added — docs: دستور اجرای M2.6 (پروفایل و `/me`) — `docs/prompts/PHASE-02-EXECUTION-M2.6.md` (فقط مستندات؛ بدون کد؛ Issue #13)
 

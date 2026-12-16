@@ -252,6 +252,28 @@ class SessionDetailView(_Authenticated):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+def _enforce_body_limit(request) -> None:
+    """Cap the PATCH body at ``_ME_MAX_BODY_BYTES`` by what is actually read, not by the header.
+
+    Content-Length is only a fast pre-check: it may be absent or wrong (chunked/streaming, ASGI,
+    proxies). The real guard reads at most limit+1 bytes from the stream; anything longer is 413
+    before any parser, serializer or service runs. The bounded bytes are then handed back to DRF
+    so it parses exactly what was read.
+    """
+    http_request = request._request
+    try:
+        declared = int(http_request.META.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        declared = 0
+    if declared > _ME_MAX_BODY_BYTES:
+        raise ApiError("payload_too_large", "حجم درخواست بیش از حد مجاز است.", status_code=413)
+    raw = http_request.read(_ME_MAX_BODY_BYTES + 1)
+    if len(raw) > _ME_MAX_BODY_BYTES:
+        raise ApiError("payload_too_large", "حجم درخواست بیش از حد مجاز است.", status_code=413)
+    http_request._body = raw  # DRF re-reads it via request.body (stream already consumed)
+    http_request.META["CONTENT_LENGTH"] = str(len(raw))
+
+
 class MeView(_Authenticated):
     """GET/PATCH /api/v1/me — the caller's own profile (no id in the URL, so no IDOR surface)."""
 
@@ -281,12 +303,7 @@ class MeView(_Authenticated):
         tags=["me"],
     )
     def patch(self, request):
-        try:
-            declared = int(request.META.get("CONTENT_LENGTH") or 0)
-        except ValueError:
-            declared = 0
-        if declared > _ME_MAX_BODY_BYTES:  # refuse before parsing/scanning anything
-            raise ApiError("payload_too_large", "حجم درخواست بیش از حد مجاز است.", status_code=413)
+        _enforce_body_limit(request)
         serializer = ProfileUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

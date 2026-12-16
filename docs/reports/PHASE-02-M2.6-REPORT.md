@@ -36,3 +36,15 @@ P-26 (بدون شمارهٔ خام در پاسخ)، P-27 (قواعد PATCH: سق
 
 ## 7. CI
 HEAD کد نهایی `f3d7ccb6f331892c831200b997fc53a5eb0f7772`: push Run `49641528992` و pull_request Run `49641543096`، هر دو ۵/۵ success (lint، test، docker، security، compose-smoke)؛ 613 تست. (تاریخی، پیش از اصلاح‌های بازبینی: HEAD `593e4ed` — push `49640964919` / pull_request `49640979938` ۵/۵.) هر کامیت مستنداتی بعدی CI خودش را دارد که در کامنت PR ثبت می‌شود.
+
+### 5.2 مانع امنیتی بازبینی مالک/ناظر (کامنت PR #17 و Issue #13، 2026-12-16)
+
+**یافته:** کنترل ۱۶KiB فقط `CONTENT_LENGTH` را می‌سنجید؛ هدر غایب/خالی صفر فرض می‌شد و `request.data` بدون سقف parse می‌شد (مسیر streaming/chunked/ASGI).
+
+**اصلاح:** `_enforce_body_limit` در `apps/identity/api/views.py`: هدر فقط پیش‌بررسی سریع است؛ کنترل واقعی حداکثر `۱۶KiB + ۱` بایت را از stream می‌خواند و در عبور از سقف `413 payload_too_large` می‌دهد، پیش از ساخت serializer/service. بایت‌های محدودشده به DRF بازگردانده می‌شوند تا همان داده parse شود.
+
+**تست‌های جدید (مسیر ASGI):** بدنهٔ بزرگ بدون Content-Length ⇒ 413 و serializer ساخته نمی‌شود، بدون تغییر داده/audit؛ بدنهٔ بزرگ با Content-Length کمتر از واقعی ⇒ 413؛ بدنهٔ کوچک بدون Content-Length همچنان ۲۰۰. تست Content-Length موجود حفظ شد. بررسی: سه تست جدید روی کد قبلی شکست می‌خورند و روی کد جدید می‌گذرند.
+
+**محدودیت صادقانه:** در ASGI خود سرور/Django ممکن است بدنه را پیش از view دریافت کند؛ سقف سطح پراکسی/سرور (مثلاً `client_max_body_size`) لایهٔ تکمیلی deploy است و در این مرحله پیاده نشده.
+
+**بررسی محلی:** ۶۱۶ تست PASS (PostgreSQL 16.15/Redis)؛ ruff، format، mypy، import-linter (11) سبز.
