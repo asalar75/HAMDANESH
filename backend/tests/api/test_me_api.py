@@ -380,3 +380,47 @@ def test_small_streaming_body_without_content_length_still_works():
     r = _asgi_patch(token, json.dumps({"display_name": "stream"}).encode(), content_length=None)
     assert r.status_code == 200, r.content
     assert User.objects.get(id=user.id).display_name == "stream"
+
+
+# --- production path is Gunicorn/WSGI: no Content-Length / wrong length must fail closed ----------
+
+
+def test_wsgi_body_without_content_length_is_not_parsed_and_changes_nothing():
+    """Django WSGI gives a zero-length stream without CONTENT_LENGTH (this includes chunked)."""
+    user, token = make(display_name="keep")
+    c = Client()
+    r = c.patch(
+        URL,
+        data=json.dumps({"display_name": "new"}),
+        content_type="application/json",
+        headers={"Authorization": f"Bearer {token}"},
+        CONTENT_LENGTH="",
+    )
+    assert r.status_code == 400  # empty body: chunked/no-length is unsupported, never parsed
+    assert User.objects.get(id=user.id).display_name == "keep" and not audit_rows()
+
+
+def test_wsgi_oversized_body_without_content_length_is_never_parsed():
+    user, token = make(display_name="keep")
+    r = Client().patch(
+        URL,
+        data=json.dumps({"bio": "x" * 60_000}),
+        content_type="application/json",
+        headers={"Authorization": f"Bearer {token}"},
+        CONTENT_LENGTH="",
+    )
+    assert r.status_code == 400
+    assert User.objects.get(id=user.id).display_name == "keep" and not audit_rows()
+
+
+def test_wsgi_understated_content_length_reads_only_that_many_bytes():
+    user, token = make(display_name="keep")
+    r = Client().patch(
+        URL,
+        data=json.dumps({"display_name": "new", "bio": "y" * 60_000}),
+        content_type="application/json",
+        headers={"Authorization": f"Bearer {token}"},
+        CONTENT_LENGTH="20",
+    )
+    assert r.status_code == 400  # truncated JSON; the rest of the stream is never consumed
+    assert User.objects.get(id=user.id).display_name == "keep" and not audit_rows()
