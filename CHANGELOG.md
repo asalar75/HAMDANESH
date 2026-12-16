@@ -12,7 +12,7 @@
 ### Added — docs: گزارش تصمیم‌یار و دستور اجرایی آیندهٔ M2.7 (Flutter؛ شاخهٔ `hamdanesh-phase-02-m2.7-decision-brief`، Draft PR؛ Issue #18)
 - `docs/reports/PHASE-02-M2.7-DECISION-BRIEF.md` (مقایسهٔ P-01، قرارداد زبان P-16، شواهد با تاریخ، تصمیم‌های نیازمند مالک) و `docs/prompts/PHASE-02-M2.7-EXECUTION.md` (مسدود تا تأیید صریح مالک). فقط مستندات؛ P-01/P-16 Approved نشدند؛ هیچ کد/وابستگی/CI تغییر نکرد.
 
-### Added — Phase 02 گام ششم: M2.6 پروفایل و `/me` (شاخهٔ `hamdanesh-phase-02-m2.6`، Draft PR؛ COMPLETE نیست)
+### Added — Phase 02 گام ششم: M2.6 پروفایل و `/me` — **ادغام‌شده** با PR #17 (merge commit `cd72e34763891e6f82f2e5ddcc59867047b8f759`؛ post-merge Run `49711381479` ۵/۵؛ 2026-12-16)
 - `GET/PATCH /api/v1/me` (فهرست بستهٔ فیلدها، رد mass assignment، بدون IDOR، audit `identity.profile.update` فقط با نام فیلد)؛ بدون migration؛ `DELETE /me` پیاده نشد (P-28). پیشنهادهای P-26..P-29 در DECISIONS §2 (تأییدنشده). جزئیات: `docs/reports/PHASE-02-M2.6-REPORT.md`.
 - اصلاح مانع امنیتی بازبینی: سقف ۱۶KiB بدنهٔ `PATCH /me` اکنون با خواندن واقعی stream (حداکثر ۱۶KiB+۱ بایت) اعمال می‌شود، نه فقط `Content-Length`؛ تست‌های ASGI بدون/با Content-Length نادرست.
 - تست‌های WSGI (مسیر تولید Gunicorn) برای بدنهٔ بدون/نادرست `Content-Length`: fail-closed؛ chunked/بدون Content-Length در WSGI پشتیبانی نمی‌شود و مستند شد؛ همگام‌سازی §7 گزارش M2.6 با SHA/CIهای واقعی.
