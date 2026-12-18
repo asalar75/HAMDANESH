@@ -57,29 +57,29 @@ class HttpApiClient implements ApiClient {
     return _consume(shared, cancel);
   }
 
-  /// هر مصرف‌کننده جدا لغو می‌شود؛ فقط وقتی همهٔ مصرف‌کننده‌ها لغو کردند انتقال abort می‌شود.
+  /// هر مصرف‌کننده جدا لغو می‌شود؛ فقط وقتی همهٔ مصرف‌کننده‌های **فعال** لغو کردند انتقال abort می‌شود.
+  /// شمارنده دقیقاً یک بار در success/error/cancel کم می‌شود (مصرف‌کنندهٔ بدون CancelToken هم).
   Future<Json> _consume(_Shared shared, CancelToken? cancel) {
     shared.consumers++;
-    if (cancel == null) return shared.future;
     final out = Completer<Json>();
     var settled = false;
-    cancel.onCancel(() {
-      if (settled) return;
+    // true اگر این فراخوانی تسویه را انجام داد
+    bool settle() {
+      if (settled) return false;
       settled = true;
       shared.consumers--;
+      return true;
+    }
+
+    cancel?.onCancel(() {
+      if (!settle()) return; // پس از settle بی‌اثر
       if (shared.consumers == 0) shared.signal.abort();
       if (!out.isCompleted) out.completeError(const CancelledException());
     });
     shared.future.then((v) {
-      if (!settled && !out.isCompleted) {
-        settled = true;
-        out.complete(v);
-      }
+      if (settle() && !out.isCompleted) out.complete(v);
     }, onError: (Object e, StackTrace st) {
-      if (!settled && !out.isCompleted) {
-        settled = true;
-        out.completeError(e, st);
-      }
+      if (settle() && !out.isCompleted) out.completeError(e, st);
     });
     return out.future;
   }

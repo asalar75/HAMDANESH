@@ -92,6 +92,53 @@ void main() {
     expect(calls, 1);
   });
 
+  test('consumer count: completed consumers do not keep transport alive; last cancel aborts', () async {
+    final first = Completer<RawResponse>();
+    AbortSignal? sig;
+    final c = make((r) {
+      sig = r.abort;
+      return first.future;
+    }, InMemoryTokenStore());
+    final t1 = CancelToken();
+    final t2 = CancelToken();
+    final a = c.get('/x', cancel: t1);
+    final b = c.get('/x', cancel: t2);
+    final plain = c.get('/x'); // بدون CancelToken
+    await Future<void>.delayed(Duration.zero);
+    t1.cancel();
+    await expectLater(a, throwsA(isA<CancelledException>()));
+    expect(sig!.isAborted, isFalse); // b و plain هنوز فعال‌اند
+    t2.cancel();
+    await expectLater(b, throwsA(isA<CancelledException>()));
+    expect(sig!.isAborted, isFalse); // plain هنوز فعال است
+    first.complete(ok({'v': 2}));
+    expect(await plain, {'v': 2});
+  });
+
+  test('consumer count: one finished consumer then last cancel on a new request aborts', () async {
+    var n = 0;
+    final pending = <Completer<RawResponse>>[];
+    AbortSignal? sig;
+    final c = make((r) {
+      n++;
+      sig = r.abort;
+      final comp = Completer<RawResponse>();
+      pending.add(comp);
+      return comp.future;
+    }, InMemoryTokenStore());
+    final done = c.get('/y');
+    await Future<void>.delayed(Duration.zero);
+    pending[0].complete(ok({}));
+    await done;
+    final t = CancelToken();
+    final f = c.get('/y', cancel: t); // درخواست تازه، نه مشترک با تکمیل‌شده
+    await Future<void>.delayed(Duration.zero);
+    expect(n, 2);
+    t.cancel();
+    await expectLater(f, throwsA(isA<CancelledException>()));
+    expect(sig!.isAborted, isTrue);
+  });
+
   test('dedupe key isolates sessions: different token => separate request', () async {
     var calls = 0;
     final store = InMemoryTokenStore();
