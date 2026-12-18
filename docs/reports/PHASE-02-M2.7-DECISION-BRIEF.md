@@ -12,7 +12,7 @@
 | `docs/API.md` §1 | `Accept-Language: fa` (پیش‌فرض) / `en` برای پیام خطا و کاتالوگ؛ `error.code` پایدار و مستقل از زبان، `message` محلی‌سازی می‌شود؛ زمان‌ها UTC ISO-8601. |
 | `docs/SECURITY.md` §8 | Keychain/Keystore، عدم ثبت داده حساس در لاگ، pinning و obfuscation در فاز انتشار. |
 | `docs/TESTING.md` | `flutter test`/`integration_test`، golden فارسی/RTL، داده فارسی واقع‌گرایانه، تست تبدیل UTC⇄شمسی (کتابخانه پس از OQ-CAL). |
-| `docs/SRS.md` | NFR-I18N-01: همهٔ متن‌ها از کاتالوگ ترجمه، RTL، تاریخ شمسی، آمادگی چندزبانه؛ AC-07، AC-10. |
+| `docs/SRS.md` | NFR-I18N-01: همهٔ متن‌ها از کاتالوگ ترجمه، RTL، آمادگی چندزبانه (نمایش شمسی در SRS اکنون مشروط به OQ-CAL است؛ در زمان نگارش اولیه الزامی بود)؛ AC-07 (فقط UTC در API)، AC-10. |
 | وضعیت کد | پوشهٔ `mobile/` وجود ندارد؛ هیچ ادعای سازگاری با کد Flutter موجود مطرح نمی‌شود. |
 | Backend واقعی (M2.6) | `LANGUAGE_CODE="fa"`، `USE_I18N=True`؛ ستون `identity_users.locale` (پیش‌فرض `fa`) و `GET/PATCH /me` فیلد `locale` (regex `^[a-z]{2}(-[A-Z]{2})?$`) و `timezone` را دارند. |
 
