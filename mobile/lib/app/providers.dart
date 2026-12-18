@@ -9,7 +9,8 @@ import '../features/profile/data/profile_repository.dart';
 
 /// آدرس پایه از `--dart-define=API_BASE_URL=...` (بدون مقدار واقعی در مخزن).
 const _baseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
-const _useFakeOtp = bool.fromEnvironment('USE_FAKE_OTP', defaultValue: true);
+// ⚠️ پیش‌فرض false: Fake فقط با opt-in صریح توسعه (`--dart-define=USE_FAKE_OTP=true`).
+const _useFakeOtp = bool.fromEnvironment('USE_FAKE_OTP', defaultValue: false);
 
 final tokenStoreProvider = Provider<TokenStore>((_) => InMemoryTokenStore());
 

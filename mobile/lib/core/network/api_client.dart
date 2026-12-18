@@ -16,7 +16,7 @@ abstract class ApiClient {
 /// کلاینت HTTP.
 /// - PERF-03: GETهای هم‌زمان و یکسان یک درخواست مشترک می‌شوند.
 /// - PERF-13: timeout؛ retry فقط برای GET (یک بار، خطای شبکه/timeout/5xx)؛ **هرگز برای POST/PATCH**.
-/// - PERF-16: لغو سمت فراخواننده با [CancelToken].
+/// - PERF-16: لغو واقعی با [CancelToken]/[AbortSignal]؛ در GET مشترک لغو یک مصرف‌کننده بقیه را خراب نمی‌کند.
 /// - 401 → refresh تک‌پروازی (single-flight) و یک بار تکرار همان درخواست (درخواست ۴۰۱ اجرا نشده است).
 class HttpApiClient implements ApiClient {
   HttpApiClient({
@@ -35,39 +35,80 @@ class HttpApiClient implements ApiClient {
   final Duration timeout;
   final Duration getRetryDelay;
 
-  final Map<String, Future<Json>> _inflightGets = {};
+  final Map<String, _Shared> _inflightGets = {};
   Future<bool>? _refreshing;
 
   @override
-  Future<Json> get(String path, {CancelToken? cancel}) async {
-    final key = '${acceptLanguage()}|$path'; // کلید شامل توکن نیست؛ نشست یکتاست
-    final shared = _inflightGets.putIfAbsent(
-      key,
-      () => _send('GET', path, null, auth: true, retryOnNetwork: true)
-          .whenComplete(() => _inflightGets.remove(key)),
-    );
-    return _withCancel(shared, cancel);
+  Future<Json> get(String path, {CancelToken? cancel}) {
+    // کلید شامل هویت نشست (توکن دسترسی فعلی) + زبان + مسیر/query است؛ با تغییر کاربر/توکن
+    // درخواست مشترک قبلی به مصرف‌کنندهٔ جدید داده نمی‌شود. کلید فقط در حافظه و هرگز لاگ نمی‌شود.
+    final key = '${tokens.accessToken ?? ''}|${acceptLanguage()}|$path';
+    var shared = _inflightGets[key];
+    if (shared == null || shared.signal.isAborted) {
+      final signal = AbortSignal();
+      shared = _Shared(signal);
+      final s = shared;
+      s.future = _send('GET', path, null, auth: true, retryOnNetwork: true, abort: signal)
+          .whenComplete(() {
+        if (identical(_inflightGets[key], s)) _inflightGets.remove(key);
+      });
+      _inflightGets[key] = s;
+    }
+    return _consume(shared, cancel);
+  }
+
+  /// هر مصرف‌کننده جدا لغو می‌شود؛ فقط وقتی همهٔ مصرف‌کننده‌ها لغو کردند انتقال abort می‌شود.
+  Future<Json> _consume(_Shared shared, CancelToken? cancel) {
+    shared.consumers++;
+    if (cancel == null) return shared.future;
+    final out = Completer<Json>();
+    var settled = false;
+    cancel.onCancel(() {
+      if (settled) return;
+      settled = true;
+      shared.consumers--;
+      if (shared.consumers == 0) shared.signal.abort();
+      if (!out.isCompleted) out.completeError(const CancelledException());
+    });
+    shared.future.then((v) {
+      if (!settled && !out.isCompleted) {
+        settled = true;
+        out.complete(v);
+      }
+    }, onError: (Object e, StackTrace st) {
+      if (!settled && !out.isCompleted) {
+        settled = true;
+        out.completeError(e, st);
+      }
+    });
+    return out.future;
   }
 
   @override
   Future<Json> post(String path, Json body, {bool auth = true, CancelToken? cancel}) =>
-      _withCancel(_send('POST', path, body, auth: auth, retryOnNetwork: false), cancel);
+      _single('POST', path, body, auth, cancel);
 
   @override
   Future<Json> patch(String path, Json body, {CancelToken? cancel}) =>
-      _withCancel(_send('PATCH', path, body, auth: true, retryOnNetwork: false), cancel);
+      _single('PATCH', path, body, true, cancel);
 
-  Future<Json> _withCancel(Future<Json> f, CancelToken? cancel) async {
-    final result = await f;
-    if (cancel?.isCancelled ?? false) throw const CancelledException();
-    return result;
+  /// ⚠️ لغو POST/PATCH در میانهٔ ارسال، اثر سمت سرور را تضمین‌شده نمی‌کند (ممکن است اعمال شده باشد).
+  Future<Json> _single(String m, String path, Json body, bool auth, CancelToken? cancel) {
+    final signal = AbortSignal();
+    final shared = _Shared(signal)
+      ..future = _send(m, path, body, auth: auth, retryOnNetwork: false, abort: signal);
+    return _consume(shared, cancel);
   }
 
   Future<Json> _send(String method, String path, Json? body,
-      {required bool auth, required bool retryOnNetwork, bool refreshed = false}) async {
+      {required bool auth,
+      required bool retryOnNetwork,
+      bool refreshed = false,
+      AbortSignal? abort}) async {
     var attempts = 0;
     while (true) {
       attempts++;
+      if (abort?.isAborted ?? false) throw const CancelledException();
       try {
         final headers = <String, String>{
           'Accept': 'application/json',
@@ -79,12 +120,13 @@ class HttpApiClient implements ApiClient {
           baseUrl.resolve(path),
           headers,
           body == null ? null : jsonEncode(body),
+          abort: abort,
         )).timeout(timeout);
 
         if (resp.status == 401 && auth && !refreshed && tokens.refreshToken != null) {
           if (await _refresh()) {
             return _send(method, path, body,
-                auth: auth, retryOnNetwork: retryOnNetwork, refreshed: true);
+                auth: auth, retryOnNetwork: retryOnNetwork, refreshed: true, abort: abort);
           }
         }
         if (resp.status >= 500 && retryOnNetwork && attempts == 1) {
@@ -93,6 +135,7 @@ class HttpApiClient implements ApiClient {
         }
         return _decode(resp);
       } on TimeoutException {
+        if (abort?.isAborted ?? false) throw const CancelledException();
         if (retryOnNetwork && attempts == 1) {
           await Future<void>.delayed(getRetryDelay);
           continue;
@@ -100,7 +143,10 @@ class HttpApiClient implements ApiClient {
         throw const ApiException(status: 0, code: 'network_error');
       } on ApiException {
         rethrow;
+      } on CancelledException {
+        rethrow;
       } catch (_) {
+        if (abort?.isAborted ?? false) throw const CancelledException();
         if (retryOnNetwork && attempts == 1) {
           await Future<void>.delayed(getRetryDelay);
           continue;
@@ -153,4 +199,11 @@ class HttpApiClient implements ApiClient {
       return false;
     }
   }
+}
+
+class _Shared {
+  _Shared(this.signal);
+  final AbortSignal signal;
+  late Future<Json> future;
+  int consumers = 0;
 }

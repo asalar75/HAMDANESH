@@ -12,10 +12,10 @@
 | مورد | وضعیت |
 |---|---|
 | 01 | کد نوشته شد (AsyncValue + skeleton)؛ اجرا نشده |
-| 03 | dedupe GET در `HttpApiClient`؛ تست نوشته شد، اجرا نشده |
+| 03 | dedupe GET؛ کلید = توکن دسترسی فعلی + زبان + مسیر/query (جداسازی نشست)؛ تست نوشته شد، اجرا نشده |
 | 09 | فقط وابستگی‌های مصوب (flutter, flutter_localizations, flutter_riverpod, intl)؛ lock موجود نیست |
 | 13 | timeout 15s؛ retry یک‌باره فقط GET؛ POST/PATCH بدون retry؛ تست نوشته شد |
-| 16 | CancelToken + شمارندهٔ نسل در controller |
+| 16 | لغو واقعی: `CancelToken`→`AbortSignal`→`HttpClientRequest.abort()`؛ در GET مشترک فقط با لغو همهٔ مصرف‌کننده‌ها abort می‌شود؛ شمارندهٔ نسل در controller؛ تست نوشته شد، اجرا نشده. لغو POST/PATCH اثر سمت سرور را تضمین نمی‌کند |
 | 21 | `ListView.builder` |
 | 23 | `ref.watch(...select(...))` |
 | 25 | **مشروط:** فونت سیستم؛ فایل فونت با مجوز روشن در دسترس نبود (بدون سرویس ثالث) |
@@ -26,3 +26,11 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 - اجرای واقعی analyze/test، تولید `pubspec.lock`، تولید golden baseline.
 - تصمیم مالک: P-30، P-31، P-32؛ دسترسی شبکه (pub.dev / storage.googleapis.com).
 - ذخیرهٔ پایدار انتخاب زبان؛ `PATCH /me` locale؛ OQ-CAL/BRAND/SMS باز.
+
+## ۴. محدودیت‌ها و اصلاحات پس از بازبینی (2026-12-18)
+1. **اعتبارسنجی:** `flutter pub get/gen-l10n/analyze/test` اجرا نشده؛ CI فعلی (push `50298414381` / pull_request `50298421693` روی `d018788`، ۵/۵) فقط Backend/مستندات را پوشش می‌دهد و جای Flutter را نمی‌گیرد. P-32 تأییدنشده است. **راه اجرای محلی (برای مالک/توسعه‌دهنده):** `cd mobile && flutter pub get && flutter gen-l10n && flutter analyze && flutter test`؛ سپس `flutter test --update-goldens --dart-define=RUN_GOLDEN=true test/golden_login_test.dart` و ثبت خروجی/نسخهٔ Flutter در این گزارش و کامیت `pubspec.lock` و golden. تا آن زمان هیچ نتیجه‌ای ادعا نمی‌شود.
+2. **Fake OTP:** پیش‌فرض `USE_FAKE_OTP=false`؛ فقط با opt-in صریح توسعه فعال می‌شود (تست‌ها با override در provider).
+3. **ذخیرهٔ توکن:** `InMemoryTokenStore` پایدار/امن نیست؛ P-30 تأییدنشده؛ ورود واقعی و ادعای production-ready تا حل Keychain/Keystore مسدود است. توکن در log/UI نمی‌آید (`ApiException.toString` بدون message).
+4. **locale (P-16):** انتخاب کاربر فقط در حافظه است؛ ذخیره/خواندن پایدار نیازمند ذخیره‌ساز (بستهٔ تأییدنشده یا P-30) و **محدودیت شناخته‌شدهٔ M2.7** است؛ همچنین `PATCH /me` برای `locale` فراخوانی نمی‌شود.
+5. **وابستگی‌ها:** `intl: any` (مطابق الگوی `flutter_localizations`) و constraintها بدون lockfile؛ حل نسخه از منبع رسمی ممکن نشد (pub.dev مسدود). `flutter_lints ^6.0.0`/`flutter_riverpod ^3.0.0` تأییدنشده‌اند.
+6. تا اجرای Flutter، هیچ‌یک از PERF-xx بالا «انجام‌شده با شواهد» نیست؛ وضعیت همه «کد نوشته شد، اجرا نشده» است.

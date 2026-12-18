@@ -57,10 +57,57 @@ void main() {
         throwsA(isA<ApiException>().having((e) => e.code, 'code', 'network_error')));
   });
 
-  test('PERF-16: cancelled caller gets CancelledException', () async {
-    final c = make((r) async => ok({}), InMemoryTokenStore());
-    final t = CancelToken()..cancel();
-    await expectLater(c.get('/x', cancel: t), throwsA(isA<CancelledException>()));
+  test('PERF-16: cancelling the only consumer aborts the transport', () async {
+    AbortSignal? sig;
+    final c = make((r) {
+      sig = r.abort;
+      return Completer<RawResponse>().future; // هرگز کامل نمی‌شود
+    }, InMemoryTokenStore());
+    final t = CancelToken();
+    final f = c.get('/x', cancel: t);
+    await Future<void>.delayed(Duration.zero);
+    t.cancel();
+    await expectLater(f, throwsA(isA<CancelledException>()));
+    expect(sig!.isAborted, isTrue);
+  });
+
+  test('PERF-16: cancelling one of two shared GET consumers does not break the other', () async {
+    final done = Completer<RawResponse>();
+    AbortSignal? sig;
+    var calls = 0;
+    final c = make((r) {
+      calls++;
+      sig = r.abort;
+      return done.future;
+    }, InMemoryTokenStore());
+    final t = CancelToken();
+    final a = c.get('/x', cancel: t);
+    final b = c.get('/x');
+    await Future<void>.delayed(Duration.zero);
+    t.cancel();
+    await expectLater(a, throwsA(isA<CancelledException>()));
+    expect(sig!.isAborted, isFalse);
+    done.complete(ok({'v': 1}));
+    expect(await b, {'v': 1});
+    expect(calls, 1);
+  });
+
+  test('dedupe key isolates sessions: different token => separate request', () async {
+    var calls = 0;
+    final store = InMemoryTokenStore();
+    await store.save(access: 'A', refresh: 'rA');
+    final c = make((r) async {
+      calls++;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      return ok({'who': r.headers['Authorization']});
+    }, store);
+    final f1 = c.get('/me');
+    await store.save(access: 'B', refresh: 'rB'); // تغییر کاربر
+    final f2 = c.get('/me');
+    final r = await Future.wait([f1, f2]);
+    expect(calls, 2);
+    expect(r[0]['who'], 'Bearer A');
+    expect(r[1]['who'], 'Bearer B');
   });
 
   test('401 triggers single-flight refresh then one retry', () async {

@@ -6,6 +6,7 @@ import 'package:hamdanesh/app/providers.dart';
 import 'package:hamdanesh/core/auth/token_store.dart';
 import 'package:hamdanesh/core/network/api_client.dart';
 import 'package:hamdanesh/core/network/api_exception.dart';
+import 'package:hamdanesh/features/auth/data/auth_repository.dart';
 
 class _FakeApi implements ApiClient {
   @override
@@ -25,6 +26,8 @@ class _FakeApi implements ApiClient {
 Widget app() => ProviderScope(overrides: [
       tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),
       apiClientProvider.overrideWithValue(_FakeApi()),
+      authRepositoryProvider
+          .overrideWith((ref) => FakeAuthRepository(ref.watch(tokenStoreProvider))),
     ], child: const HamDaneshApp());
 
 void main() {

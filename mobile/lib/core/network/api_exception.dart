@@ -17,9 +17,50 @@ class CancelledException implements Exception {
   const CancelledException();
 }
 
-/// لغو سمت فراخواننده (PERF-16)؛ درخواست مشترک GET در حال اجرا ادامه می‌یابد.
+/// سیگنال لغو سمت فراخواننده (PERF-16). با [cancel] مصرف‌کننده بلافاصله [CancelledException]
+/// می‌گیرد و (اگر آخرین مصرف‌کنندهٔ درخواست مشترک باشد) انتقال واقعاً abort می‌شود.
 class CancelToken {
   bool _cancelled = false;
+  final List<void Function()> _listeners = [];
   bool get isCancelled => _cancelled;
-  void cancel() => _cancelled = true;
+
+  void onCancel(void Function() f) {
+    if (_cancelled) {
+      f();
+    } else {
+      _listeners.add(f);
+    }
+  }
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    for (final f in List.of(_listeners)) {
+      f();
+    }
+    _listeners.clear();
+  }
+}
+
+/// سیگنال abort برای لایهٔ انتقال.
+class AbortSignal {
+  bool _aborted = false;
+  final List<void Function()> _listeners = [];
+  bool get isAborted => _aborted;
+  void onAbort(void Function() f) {
+    if (_aborted) {
+      f();
+    } else {
+      _listeners.add(f);
+    }
+  }
+
+  void abort() {
+    if (_aborted) return;
+    _aborted = true;
+    for (final f in List.of(_listeners)) {
+      f();
+    }
+    _listeners.clear();
+  }
 }
