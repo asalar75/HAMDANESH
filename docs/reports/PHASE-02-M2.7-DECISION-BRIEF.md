@@ -79,7 +79,7 @@
 - Backend زبان: `LocaleMiddleware`/gettext/`.po` مصوب است ولی اجرای آن **کار جدا و تحت D4 است و هنوز زمان‌بندی/ادعای اجرا نشده**. تا آن زمان اپ `Accept-Language` را می‌فرستد و برای خطاهای شناخته‌شده بر `error.code` + ARB تکیه می‌کند؛ `message` سرور فقط fallback است و رفتار `en` سرور ادعا نمی‌شود.
 
 ## 6. دامنهٔ دقیق M2.7 و معیارهای پذیرش (اجرا فقط پس از ادغام PR #19 و دستور شروع صریح مالک)
-**در دامنه:** `mobile/` (Flutter) شامل: ساختار app/core/features/l10n؛ HTTP client (Dio یا `http` — انتخاب نیازمند تأیید مجدد و ثبت در DECISIONS §2)، auth interceptor با refresh rotation، ذخیرهٔ توکن در `flutter_secure_storage`؛ تم/RTL؛ i18n با ARB؛ صفحات ورود OTP (با Fake)، و نمایش پروفایل (`GET /me`) و ویرایش پایه (`PATCH /me`)؛ تست‌های widget/golden برای صفحات اصلی RTL؛ CI موبایل (lint/test) **فقط با تأیید جدا**.
+**در دامنه:** `mobile/` (Flutter) شامل: ساختار app/core/features/l10n؛ HTTP client (Dio یا `http` — انتخاب نیازمند تأیید مجدد و ثبت در DECISIONS §2)، auth interceptor با refresh rotation، ذخیرهٔ توکن در Keychain/Keystore (بستهٔ `flutter_secure_storage` تأیید نشده؛ پیشنهاد P-30)؛ تم/RTL؛ i18n با ARB؛ صفحات ورود OTP (با Fake)، و نمایش پروفایل (`GET /me`) و ویرایش پایه (`PATCH /me`)؛ تست‌های widget/golden برای صفحات اصلی RTL؛ CI موبایل (lint/test) **فقط با تأیید جدا**.
 **خارج از دامنه:** Admin (M2.8)، Phase 03، فیچرهای post-MVP، OTP واقعی، pinning/obfuscation (فاز انتشار)، شمسی‌سازی (OQ-CAL)، هویت بصری (OQ-BRAND).
 **الزامات غیرعملکردی (Issue #18، دستور تکمیلی مالک):** در M2.7 فقط PERF-01، 03، 09، 13، 16، 21، 23، 25 و طرح/baseline PERF-27 از [`docs/architecture/PERFORMANCE-AND-UX-NFR.md`](../architecture/PERFORMANCE-AND-UX-NFR.md) لازم‌اند؛ بقیه به فازهای API/جست‌وجو/فایل/استقرار یا پس از شواهد موکول شده‌اند.
 **معیار پذیرش پیشنهادی:** `flutter analyze` و `flutter test` سبز؛ golden RTL فارسی؛ ورود با OTP ساختگی و نگهداری نشست؛ توکن در secure storage و نه در لاگ؛ هیچ پیام/متن ثابت خارج از ARB؛ `pubspec.lock` موجود؛ هیچ راز در مخزن؛ CI سبز در push و pull_request روی HEAD نهایی.
@@ -92,7 +92,7 @@
 | D3 (=P-16) | **Approved** | ARB+`gen_l10n`، gettext/`.po`/`LocaleMiddleware`، تقدم locale، fallback `fa`، `error.code` پایدار |
 | D4 | **باز (زمان‌بندی)** | مصوبه Backend locale را می‌پذیرد ولی PR/دستور اجرای آن را مشخص نکرده؛ تا آن زمان اپ `Accept-Language` می‌فرستد و بر `error.code`+ARB تکیه می‌کند |
 | D5 | **تصمیم‌شده** | رقم‌ها locale-aware: فارسی در `fa`، لاتین در `en` |
-| D6 | **باز** | کتابخانهٔ HTTP و CI موبایل مجوز ندارند؛ پیشنهاد جدا در `DECISIONS.md` §2 و تأیید لازم است |
+| D6 | **باز** | کتابخانهٔ HTTP، بستهٔ `flutter_secure_storage` (P-30) و CI موبایل مجوز ندارند؛ پیشنهاد جدا در `DECISIONS.md` §2 و تأیید لازم است |
 | D7 | **تصمیم‌شده با قید** | M2.7 بدون شمسی (OQ-CAL باز) و بدون فونت/هویت نهایی (OQ-BRAND باز) |
 
 ## 8. محدودیت‌های این گزارش

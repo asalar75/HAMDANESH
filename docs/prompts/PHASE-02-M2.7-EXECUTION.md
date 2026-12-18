@@ -11,7 +11,7 @@
 4. هر وابستگی/ابزار خارج از تصمیم تأییدشده (مثلاً کتابخانهٔ HTTP، CI موبایل) را در `docs/DECISIONS.md` §2 به‌صورت پیشنهاد ثبت کنید و بدون تأیید مالک فعال نکنید.
 
 ## دامنه (فقط پس از تأیید)
-- `mobile/` طبق P-12 و `ARCHITECTURE.md` §5؛ state با Riverpod 3.x (P-01)؛ تم و RTL؛ i18n طبق P-16 (fa+en، ARB)؛ ورود OTP با Adapter ساختگی (OQ-SMS باز)؛ ذخیرهٔ توکن در `flutter_secure_storage`؛ refresh rotation؛ `GET/PATCH /me`؛ تست widget/golden RTL.
+- `mobile/` طبق P-12 و `ARCHITECTURE.md` §5؛ state با Riverpod 3.x (P-01)؛ تم و RTL؛ i18n طبق P-16 (fa+en، ARB)؛ ورود OTP با Adapter ساختگی (OQ-SMS باز)؛ ذخیرهٔ توکن در Keychain/Keystore (نیاز قطعی؛ **بستهٔ `flutter_secure_storage` تأیید نشده — پیشنهاد P-30؛ پیش از افزودن وابستگی تأیید مالک لازم است**)؛ refresh rotation؛ `GET/PATCH /me`؛ تست widget/golden RTL.
 - بدون تاریخ شمسی نهایی (OQ-CAL)، بدون فونت/هویت بصری نهایی (OQ-BRAND)، بدون Admin (M2.8)، بدون Phase 03، بدون SMS/سرویس پولی یا خارجی.
 
 ## الزامات غیرعملکردی (ارجاع)

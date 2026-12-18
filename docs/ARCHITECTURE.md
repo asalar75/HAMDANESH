@@ -120,17 +120,17 @@ backend/
 ```
 mobile/lib/
   app/ (روتر، تم، RTL، localization)
-  core/ (HTTP client، auth interceptor، storage امن، خطاها، jalali util)
+  core/ (HTTP client، auth interceptor، storage امن، خطاها؛ ابزار تقویم/شمسی تا تعیین OQ-CAL ساخته نمی‌شود)
   features/
     auth/ profile/ experts/ search/ booking/ consultation/ chat/
     wallet/ payments/ social/ forums/ learning/ projects/ notifications/ support/
       └── data/ (api، repository) · domain/ (entity، usecase) · presentation/ (screens، state)
-  l10n/ (fa اولیه؛ en بعداً)
+  l10n/ (ARB؛ fa پیش‌فرض + en در MVP؛ P-16 Approved)
 ```
-- مدیریت state: انتخاب در Phase 01 (پیشنهاد: Riverpod؛ DECISIONS).
+- مدیریت state: **Riverpod 3.x بدون code generation** (P-01 Approved، 2026-12-16؛ `DECISIONS.md`).
 - فیچرهای MVP: `auth profile experts search booking consultation chat wallet payments notifications`. فیچرهای `social forums learning projects` 🔜 پس از MVP و در MVP ساخته نمی‌شوند.
-- توکن‌ها در Keychain/Keystore (`flutter_secure_storage`).
-- نمایش شمسی با کتابخانهٔ تقویم جلالی؛ ورودی/خروجی API همیشه UTC.
+- توکن‌ها در Keychain/Keystore (ذخیرهٔ امن سیستم‌عامل). **بستهٔ مشخص `flutter_secure_storage` هنوز تأیید نشده است** و پیشنهاد P-30 در `DECISIONS.md` §2 است؛ تا تأیید، هیچ وابستگی افزوده نمی‌شود.
+- ورودی/خروجی API همیشه UTC ISO-8601. **نمایش شمسی و انتخاب کتابخانهٔ تقویم جلالی خارج از دامنهٔ M2.7 و موکول به OQ-CAL (باز) است**؛ تا آن زمان کتابخانهٔ جلالی انتخاب/افزوده نمی‌شود. i18n طبق P-16: fa پیش‌فرض + en با ARB و `gen_l10n`.
 
 ## 6. ساختار Admin (React/Next.js، پیشنهادی)
 
