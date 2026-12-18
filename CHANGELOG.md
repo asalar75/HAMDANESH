@@ -2,6 +2,9 @@
 
 قالب بر پایهٔ [Keep a Changelog](https://keepachangelog.com/) است. تاریخ‌ها به‌صورت UTC/میلادی ثبت می‌شوند.
 
+## [Unreleased] — M2.7 (پیش‌نویس، اعتبارسنجی‌نشده)
+- افزودن اسکلت `mobile/` (Flutter، Riverpod، fa/en ARB، OTP ساختگی، `/me`)؛ **analyze/test اجرا نشده** (Flutter در sandbox در دسترس نبود). جزئیات: `docs/reports/PHASE-02-M2.7-REPORT.md`.
+
 ## [Unreleased]
 
 ### Added — Phase 01 [وضعیت در تاریخ 2026-11-20 / تاریخی؛ «در حال انجام» و «NOT RUN» آن زمان بعداً با شواهد CI تکمیل شد، به بخش‌های 2026-12-12 و 2026-12-13 بالاتر/پایین‌تر و `docs/reports/PHASE-01-REPORT.md` نگاه کنید] — 2026-11-20
