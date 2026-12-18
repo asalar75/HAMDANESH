@@ -10,7 +10,7 @@
 2. **سادگی عملیاتی (MVP کم‌هزینه)**: یک سرویس Backend، یک PostgreSQL، یک Redis.
 3. **Stateless API**: وضعیت در DB/Redis؛ مقیاس افقی ممکن.
 4. **امن‌بودن به‌صورت پیش‌فرض**: RBAC، audit، Idempotency، مدارک خصوصی.
-5. **UTC + UUID** در همه‌جا؛ نمایش شمسی فقط در کلاینت.
+5. **UTC + UUID** در همه‌جا؛ هرگاه تقویم شمسی نمایش داده شود، تبدیل فقط در کلاینت انجام می‌شود (نه در API/DB). **در صورت تصویب OQ-CAL نمایش تقویم در کلاینت انجام می‌شود؛ تا آن زمان نمایش شمسی خارج از دامنه است.**
 6. **آمادهٔ بین‌المللی**: i18n و منطقهٔ زمانی در مدل داده (ارز: ستون `currency` در MVP حذف موقت است؛ D-23/OQ-09)، جداسازی اتصال‌دهنده‌های (adapter) سرویس‌های خارجی.
 
 ## 2. نمای کلی
@@ -115,20 +115,22 @@ backend/
 
 ## 5. ساختار Mobile (Flutter، پیشنهادی)
 
+> الزامات کارایی/UX/مقیاس‌پذیری (ماتریس PERF-01..27، با تفکیک مرحله و اولویت): [`docs/architecture/PERFORMANCE-AND-UX-NFR.md`](architecture/PERFORMANCE-AND-UX-NFR.md) — سند برنامه‌ریزی؛ هیچ مورد بدون تأیید و شواهد اجرا نمی‌شود.
+
 ```
 mobile/lib/
   app/ (روتر، تم، RTL، localization)
-  core/ (HTTP client، auth interceptor، storage امن، خطاها، jalali util)
+  core/ (HTTP client، auth interceptor، storage امن، خطاها؛ ابزار تقویم/شمسی تا تعیین OQ-CAL ساخته نمی‌شود)
   features/
     auth/ profile/ experts/ search/ booking/ consultation/ chat/
     wallet/ payments/ social/ forums/ learning/ projects/ notifications/ support/
       └── data/ (api، repository) · domain/ (entity، usecase) · presentation/ (screens، state)
-  l10n/ (fa اولیه؛ en بعداً)
+  l10n/ (ARB؛ fa پیش‌فرض + en در MVP؛ P-16 Approved)
 ```
-- مدیریت state: انتخاب در Phase 01 (پیشنهاد: Riverpod؛ DECISIONS).
+- مدیریت state: **Riverpod 3.x بدون code generation** (P-01 Approved، 2026-12-16؛ `DECISIONS.md`).
 - فیچرهای MVP: `auth profile experts search booking consultation chat wallet payments notifications`. فیچرهای `social forums learning projects` 🔜 پس از MVP و در MVP ساخته نمی‌شوند.
-- توکن‌ها در Keychain/Keystore (`flutter_secure_storage`).
-- نمایش شمسی با کتابخانهٔ تقویم جلالی؛ ورودی/خروجی API همیشه UTC.
+- توکن‌ها در Keychain/Keystore (ذخیرهٔ امن سیستم‌عامل). **بستهٔ مشخص `flutter_secure_storage` هنوز تأیید نشده است** و پیشنهاد P-30 در `DECISIONS.md` §2 است؛ تا تأیید، هیچ وابستگی افزوده نمی‌شود.
+- ورودی/خروجی API همیشه UTC ISO-8601. **نمایش شمسی و انتخاب کتابخانهٔ تقویم جلالی خارج از دامنهٔ M2.7 و موکول به OQ-CAL (باز) است**؛ تا آن زمان کتابخانهٔ جلالی انتخاب/افزوده نمی‌شود. i18n طبق P-16: fa پیش‌فرض + en با ARB و `gen_l10n`.
 
 ## 6. ساختار Admin (React/Next.js، پیشنهادی)
 
