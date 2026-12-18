@@ -78,7 +78,7 @@
 - state: Riverpod 3.x بدون codegen (P-01)؛ بدون نمایش تاریخ شمسی تا OQ-CAL؛ فونت سیستم/متن‌باز تا OQ-BRAND.
 - Backend زبان: `LocaleMiddleware`/gettext/`.po` مصوب است ولی اجرای آن **کار جدا و تحت D4 است و هنوز زمان‌بندی/ادعای اجرا نشده**. تا آن زمان اپ `Accept-Language` را می‌فرستد و برای خطاهای شناخته‌شده بر `error.code` + ARB تکیه می‌کند؛ `message` سرور فقط fallback است و رفتار `en` سرور ادعا نمی‌شود.
 
-## 6. دامنهٔ دقیق M2.7 و معیارهای پذیرش (اجرا فقط پس از ادغام PR #19 و دستور شروع صریح مالک)
+## 6. دامنهٔ دقیق M2.7 و معیارهای پذیرش (اجرا فقط پس از ادغام PR #19 در `main` و دستور شروع صریح مالک)
 **در دامنه:** `mobile/` (Flutter) شامل: ساختار app/core/features/l10n؛ HTTP client (Dio یا `http` — انتخاب نیازمند تأیید مجدد و ثبت در DECISIONS §2)، auth interceptor با refresh rotation، ذخیرهٔ توکن در Keychain/Keystore (بستهٔ `flutter_secure_storage` تأیید نشده؛ پیشنهاد P-30)؛ تم/RTL؛ i18n با ARB؛ صفحات ورود OTP (با Fake)، و نمایش پروفایل (`GET /me`) و ویرایش پایه (`PATCH /me`)؛ تست‌های widget/golden برای صفحات اصلی RTL؛ CI موبایل (lint/test) **فقط با تأیید جدا**.
 **خارج از دامنه:** Admin (M2.8)، Phase 03، فیچرهای post-MVP، OTP واقعی، pinning/obfuscation (فاز انتشار)، شمسی‌سازی (OQ-CAL)، هویت بصری (OQ-BRAND).
 **الزامات غیرعملکردی (Issue #18، دستور تکمیلی مالک):** در M2.7 فقط PERF-01، 03، 09، 13، 16، 21، 23، 25 و طرح/baseline PERF-27 از [`docs/architecture/PERFORMANCE-AND-UX-NFR.md`](../architecture/PERFORMANCE-AND-UX-NFR.md) لازم‌اند؛ بقیه به فازهای API/جست‌وجو/فایل/استقرار یا پس از شواهد موکول شده‌اند.
