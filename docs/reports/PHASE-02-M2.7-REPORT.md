@@ -37,7 +37,8 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 
 ## ۳‑ب. P-30 — ذخیرهٔ امن توکن (Approved مشروط، 2026-12-19)
 **راستی‌آزمایی نسخه/سازگاری/مجوز:**
-- pub.dev (API نسخه، بدون علامت stored-copy): `flutter_secure_storage` **11.2.0** (انتشار 2026-09-16)؛ SDK `>=3.8.0 <4.0.0`، Flutter `>=3.19.0` ⇒ سازگار با Flutter 3.38.5 / Dart 3.10.4؛ بدون برچسب retracted/discontinued/advisory؛ مجوز **BSD-3-Clause**؛ README: Android Keystore (RSA‑OAEP + AES‑GCM)، minSdk 23، backup caveat، iOS accessibility.
+- pub.dev (API نسخه، بدون علامت stored-copy): `flutter_secure_storage` **11.2.0** (انتشار 2026-09-16)؛ SDK `>=3.8.0 <4.0.0`، Flutter `>=3.19.0` ⇒ سازگار با Flutter 3.38.5 / Dart 3.10.4؛ بدون برچسب retracted/discontinued/advisory؛ مجوز **BSD-3-Clause**؛ README: Android Keystore (RSA‑OAEP + AES‑GCM)، backup caveat، iOS accessibility.
+- **اصلاح minSdk (2026-12-20):** مبنای طراحی Android **API 24** است، نه 23. changelog رسمی بسته (pub.dev/packages/flutter_secure_storage/changelog؛ صفحه بدون علامت stored-copy) برای **11.0.0 (2026-08-06)** می‌گوید: «Raised `minSdk` to 24 and `compileSdk` to 37»، با دلیل «Flutter 3.35 raised its own Android minimum to API 24». بخش Requirements در README صفحهٔ بسته هنوز مقدار قدیمی 23 را نشان می‌دهد؛ این ناسازگاری درونی خود بسته است و برای 11.2.0 ملاک changelog است. هر جا قبلاً `minSdk 23` آمده بود اصلاح شد. نکتهٔ مرتبط: `compileSdk 37` و (11.1.0) `checkUpgradeStatus()` برای گزارش از دست رفتن داده در ارتقای مستقیم major در طراحی scaffold/مهاجرت لحاظ شود.
 - شواهد زندهٔ CI: `flutter pub get` نسخهٔ `11.2.0` و وابستگی‌های تراگذری را resolve کرد (`flutter_secure_storage_darwin 0.4.3`، `_linux 3.0.3`، `_platform_interface 2.1.1`، `_web 2.1.1`، `_windows 4.2.2`)؛ `flutter analyze`: بدون مشکل. وابستگی‌های تراگذری بخشی از همان بستهٔ مصوب‌اند؛ بستهٔ مستقل دیگری اضافه نشد.
 - در `pubspec.yaml` نسخهٔ **دقیق** `11.2.0` (بدون `^`) آمد؛ `pubspec.lock` هنوز کامیت نشده (ر.ک. §۴).
 
@@ -48,7 +49,7 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 **نتیجهٔ CI (SHA `512105544b9ebfef92402cd1ecd46f3e8eb85cbd`، شاخهٔ PR #22):** flutter-ci push `50534482574` ✅، flutter-ci pull_request `50534487379` ✅، ci pull_request `50534487447` ✅؛ `analyze` بدون مشکل؛ `test`: «+31 ~1: All tests passed!». (اجرای اول `3233a38` روی تست ایستای من شکست خورد چون کامنت‌ها را هم اسکن می‌کرد؛ اصلاح شد.)
 
 **محدودیت‌های صریح (ادعای production-ready نمی‌شود):**
-- پروژهٔ native (`mobile/android`، `mobile/ios`) **در مخزن وجود ندارد**؛ بنابراین `allowBackup=false`، exclude داده‌های رمزشده، `minSdk 23`، و الزامات Keychain/entitlement **اعمال و آزمایش نشده**. ساخت پروژهٔ native (`flutter create`) تغییر بزرگ و جدا است و نیازمند تصمیم مالک.
+- پروژهٔ native (`mobile/android`، `mobile/ios`) **در مخزن وجود ندارد**؛ بنابراین `allowBackup=false`، exclude داده‌های رمزشده، `minSdk 24`، و الزامات Keychain/entitlement **اعمال و آزمایش نشده**. ساخت پروژهٔ native (`flutter create`) تغییر بزرگ و جدا است و نیازمند تصمیم مالک.
 - هیچ تست روی Android/iOS (emulator/دستگاه) اجرا نشده: kill/restart واقعی، backup/restore، reinstall، قفل دستگاه و `first_unlock_this_device` فقط با fake شبیه‌سازی شده‌اند؛ ماندگاری پس از reinstall در README افزونه «بیان نشده» است.
 - `PluginSecureKeyValue` در CI فقط کامپایل/analyze می‌شود؛ فراخوانی native اجرا نشده است.
 - تا اجرای تست دستگاه + پروژهٔ native، ورود production مسدود می‌ماند.
