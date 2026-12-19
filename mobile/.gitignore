@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+.flutter-plugins*
+*.iml
+.env
+lib/l10n/app_localizations*.dart
