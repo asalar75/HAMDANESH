@@ -1,11 +1,16 @@
 /// خطای API؛ `code` پایدار و مستقل از زبان است (docs/API.md §خطاها).
 class ApiException implements Exception {
-  const ApiException({required this.status, required this.code, this.message});
+  const ApiException(
+      {required this.status, required this.code, this.message, this.outcomeUnknown = false});
 
   /// 0 = خطای شبکه/timeout (پاسخی دریافت نشد).
   final int status;
   final String code;
   final String? message; // fallback سرور؛ مبنای نمایش، ARB + code است
+
+  /// true: درخواست غیرایدمپوتنت (POST/PATCH) timeout/قطع شد و **نتیجهٔ سمت سرور نامعلوم است**؛
+  /// هرگز شکست قطعی فرض نشود و بدون Idempotency-Key خودکار تکرار نشود.
+  final bool outcomeUnknown;
 
   bool get isNetwork => status == 0;
 
@@ -24,13 +29,17 @@ class CancelToken {
   final List<void Function()> _listeners = [];
   bool get isCancelled => _cancelled;
 
-  void onCancel(void Function() f) {
+  /// ثبت listener؛ خروجی disposer است (idempotent) و listener را از فهرست حذف می‌کند.
+  void Function() onCancel(void Function() f) {
     if (_cancelled) {
       f();
-    } else {
-      _listeners.add(f);
+      return () {};
     }
+    _listeners.add(f);
+    return () => _listeners.remove(f);
   }
+
+  int get listenerCount => _listeners.length;
 
   void cancel() {
     if (_cancelled) return;
@@ -47,12 +56,13 @@ class AbortSignal {
   bool _aborted = false;
   final List<void Function()> _listeners = [];
   bool get isAborted => _aborted;
-  void onAbort(void Function() f) {
+  void Function() onAbort(void Function() f) {
     if (_aborted) {
       f();
-    } else {
-      _listeners.add(f);
+      return () {};
     }
+    _listeners.add(f);
+    return () => _listeners.remove(f);
   }
 
   void abort() {

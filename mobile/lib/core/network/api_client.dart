@@ -63,15 +63,17 @@ class HttpApiClient implements ApiClient {
     shared.consumers++;
     final out = Completer<Json>();
     var settled = false;
+    void Function()? dispose;
     // true اگر این فراخوانی تسویه را انجام داد
     bool settle() {
       if (settled) return false;
       settled = true;
       shared.consumers--;
+      dispose?.call(); // listener از CancelToken حذف می‌شود (یک‌بار)
       return true;
     }
 
-    cancel?.onCancel(() {
+    dispose = cancel?.onCancel(() {
       if (!settle()) return; // پس از settle بی‌اثر
       if (shared.consumers == 0) shared.signal.abort();
       if (!out.isCompleted) out.completeError(const CancelledException());
@@ -115,13 +117,12 @@ class HttpApiClient implements ApiClient {
           'Accept-Language': acceptLanguage(),
           if (auth && tokens.accessToken != null) 'Authorization': 'Bearer ${tokens.accessToken}',
         };
-        final resp = await transport(RawRequest(
+        final resp = await _attempt(RawRequest(
           method,
           baseUrl.resolve(path),
           headers,
           body == null ? null : jsonEncode(body),
-          abort: abort,
-        )).timeout(timeout);
+        ), abort);
 
         if (resp.status == 401 && auth && !refreshed && tokens.refreshToken != null) {
           if (await _refresh()) {
@@ -140,7 +141,7 @@ class HttpApiClient implements ApiClient {
           await Future<void>.delayed(getRetryDelay);
           continue;
         }
-        throw const ApiException(status: 0, code: 'network_error');
+        throw ApiException(status: 0, code: 'network_error', outcomeUnknown: !retryOnNetwork);
       } on ApiException {
         rethrow;
       } on CancelledException {
@@ -151,9 +152,21 @@ class HttpApiClient implements ApiClient {
           await Future<void>.delayed(getRetryDelay);
           continue;
         }
-        throw const ApiException(status: 0, code: 'network_error');
+        throw ApiException(status: 0, code: 'network_error', outcomeUnknown: !retryOnNetwork);
       }
     }
+  }
+
+  /// یک تلاش با deadline متصل به AbortSignal: با timeout، درخواست انتقال **واقعاً abort** می‌شود
+  /// (قبل از هر retry) و لغو بیرونی ([outer]) نیز به همین سیگنال منتقل می‌شود.
+  Future<RawResponse> _attempt(RawRequest base, AbortSignal? outer) {
+    final signal = AbortSignal();
+    final unlink = outer?.onAbort(signal.abort);
+    final req = RawRequest(base.method, base.uri, base.headers, base.body, abort: signal);
+    return transport(req).timeout(timeout, onTimeout: () {
+      signal.abort();
+      throw TimeoutException('deadline');
+    }).whenComplete(() => unlink?.call());
   }
 
   Json _decode(RawResponse r) {
@@ -181,12 +194,14 @@ class HttpApiClient implements ApiClient {
     final rt = tokens.refreshToken;
     if (rt == null) return false;
     try {
-      final resp = await transport(RawRequest(
-        'POST',
-        baseUrl.resolve('/api/v1/auth/token/refresh'),
-        {'Accept': 'application/json', 'Accept-Language': acceptLanguage()},
-        jsonEncode({'refresh_token': rt}),
-      )).timeout(timeout);
+      final resp = await _attempt(
+          RawRequest(
+            'POST',
+            baseUrl.resolve('/api/v1/auth/token/refresh'),
+            {'Accept': 'application/json', 'Accept-Language': acceptLanguage()},
+            jsonEncode({'refresh_token': rt}),
+          ),
+          null);
       final data = _decode(resp);
       await tokens.save(
           access: data['access_token'] as String, refresh: data['refresh_token'] as String);

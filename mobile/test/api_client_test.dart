@@ -139,6 +139,54 @@ void main() {
     expect(sig!.isAborted, isTrue);
   });
 
+  test('listener removed from CancelToken after settle (no leak)', () async {
+    final c = make((r) async => ok({}), InMemoryTokenStore());
+    final t = CancelToken();
+    await c.get('/z', cancel: t);
+    expect(t.listenerCount, 0);
+    t.cancel(); // پس از تکمیل بی‌اثر
+  });
+
+  test('token without cancel never blocks completion; listener count stays 0', () async {
+    final c = make((r) async => ok({'a': 1}), InMemoryTokenStore());
+    final t = CancelToken();
+    final f1 = c.get('/z', cancel: t);
+    final f2 = c.get('/z');
+    await Future.wait([f1, f2]);
+    expect(t.listenerCount, 0);
+  });
+
+  test('timeout aborts the in-flight transport request before GET retry', () async {
+    final signals = <AbortSignal>[];
+    var calls = 0;
+    final c = make((r) {
+      calls++;
+      signals.add(r.abort!);
+      if (calls == 1) return Completer<RawResponse>().future; // گیر می‌کند
+      return Future.value(ok({}));
+    }, InMemoryTokenStore());
+    await c.get('/x');
+    expect(calls, 2);
+    expect(signals[0].isAborted, isTrue); // تلاش اول قبل از retry قطع شد
+  });
+
+  test('POST timeout aborts request and reports outcome unknown (no retry)', () async {
+    late AbortSignal sig;
+    var calls = 0;
+    final c = make((r) {
+      calls++;
+      sig = r.abort!;
+      return Completer<RawResponse>().future;
+    }, InMemoryTokenStore());
+    await expectLater(
+        c.post('/pay', {}),
+        throwsA(isA<ApiException>()
+            .having((e) => e.outcomeUnknown, 'outcomeUnknown', isTrue)
+            .having((e) => e.code, 'code', 'network_error')));
+    expect(calls, 1);
+    expect(sig.isAborted, isTrue);
+  });
+
   test('dedupe key isolates sessions: different token => separate request', () async {
     var calls = 0;
     final store = InMemoryTokenStore();
