@@ -1,6 +1,6 @@
-# گزارش M2.7 — اسکلت Flutter (پیش‌نویس؛ اعتبارسنجی‌نشده)
+# گزارش M2.7 — اسکلت Flutter (Draft؛ CI Flutter سبز، موارد باز پابرجا)
 
-> **وضعیت (2026-12-19):** `flutter pub get / gen-l10n / analyze / test` در CI اختصاصی Flutter (P-32، PR #22، Flutter 3.38.5 / Dart 3.10.4) روی HEAD شاخهٔ `ci/flutter-m2.7` **با موفقیت اجرا شد** (جزئیات §۵). `pubspec.lock` هنوز نیست، golden baseline تولید نشده و P-30/P-31 تأییدنشده‌اند؛ پس ادغام بدون تأیید مالک و رفع این موارد ممنوع است.
+> **خلاصهٔ وضعیت (2026-12-19):** P-32 (CI موبایل) **Approved** است و CI اختصاصی Flutter (PR #22) روی SHA `df72a6c0302b2a52d3df454a583586c9e6e2a216` اجرا و موفق شده است. **شواهد CI** در §۳ و **کارهای باز / موانع تکمیل** در §۴ جدا آمده‌اند. موارد باز حذف یا تأیید ضمنی نشده‌اند؛ هیچ PR بدون تأیید نهایی مالک ادغام نمی‌شود.
 
 ## ۱. دامنهٔ نوشته‌شده
 - `mobile/` طبق P-12: `lib/{app,core,features,l10n}`؛ Riverpod 3.x بدون codegen (P-01)؛ fa پیش‌فرض + en با ARB/`gen_l10n` (P-16)؛ RTL خودکار با Locale؛ تم موقت.
@@ -8,37 +8,36 @@
 - HTTP با `dart:io` (بدون وابستگی؛ P-31 تأییدنشده)؛ ذخیرهٔ توکن فقط `InMemoryTokenStore` (**جایگزین Keychain/Keystore نیست**؛ P-30 تأییدنشده).
 - تست‌ها: `api_client_test`، `locale_test`، `login_widget_test` (RTL/LTR، OTP ساختگی، پیام ARB از `error.code`)، `golden_login_test` (skip تا تولید baseline).
 
-## ۲. PERF
+
+## ۲. PERF (کد + تست واحد؛ اجرا در CI، نه روی دستگاه)
 | مورد | وضعیت |
 |---|---|
-| 01 | کد نوشته شد (AsyncValue + skeleton)؛ اجرا نشده |
-| 03 | dedupe GET؛ کلید = توکن دسترسی فعلی + زبان + مسیر/query (جداسازی نشست)؛ تست نوشته شد، اجرا نشده |
-| 09 | فقط وابستگی‌های مصوب (flutter, flutter_localizations, flutter_riverpod, intl)؛ lock موجود نیست |
-| 13 | timeout 15s؛ retry یک‌باره فقط GET؛ POST/PATCH بدون retry؛ تست نوشته شد |
-| 16 | لغو واقعی: `CancelToken`→`AbortSignal`→`HttpClientRequest.abort()`؛ در GET مشترک فقط با لغو همهٔ مصرف‌کننده‌ها abort می‌شود؛ شمارندهٔ نسل در controller؛ تست نوشته شد، اجرا نشده. لغو POST/PATCH اثر سمت سرور را تضمین نمی‌کند |
+| 01 | AsyncValue + skeleton؛ در widget test CI اجرا شد |
+| 03 | dedupe GET؛ کلید = توکن دسترسی فعلی + زبان + مسیر/query؛ تست واحد در CI موفق |
+| 09 | فقط وابستگی‌های مصوب (flutter, flutter_localizations, flutter_riverpod, intl) + dev: flutter_test, flutter_lints؛ `pubspec.lock` کامیت نشده |
+| 13 | timeout 15s؛ retry یک‌باره فقط GET؛ POST/PATCH بدون retry؛ تست واحد در CI موفق |
+| 16 | لغو واقعی `CancelToken`→`AbortSignal`→abort درخواست؛ GET مشترک فقط با لغو همهٔ مصرف‌کننده‌ها abort می‌شود؛ شمارندهٔ نسل در controller؛ تست واحد در CI موفق. لغو POST/PATCH اثر سمت سرور را تضمین نمی‌کند |
 | 21 | `ListView.builder` |
 | 23 | `ref.watch(...select(...))` |
 | 25 | **مشروط:** فونت سیستم؛ فایل فونت با مجوز روشن در دسترس نبود (بدون سرویس ثالث) |
-| 27 | **طرح baseline (اجرا نشده):** پس از امکان اجرا: `flutter run --profile` روی دستگاه مرجع؛ ثبت cold-start (time-to-first-frame) و jank صفحهٔ ورود/پروفایل با DevTools؛ ۳ اجرا، میانه؛ ثبت در گزارش بدون هدف عددی تا تصمیم مالک |
+| 27 | **طرح baseline (اجرا نشده):** `flutter run --profile` روی دستگاه مرجع؛ ثبت cold-start و jank صفحهٔ ورود/پروفایل با DevTools؛ ۳ اجرا، میانه؛ بدون هدف عددی تا تصمیم مالک |
 PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده نشده.
 
-## ۳. موارد باز
-- اجرای واقعی analyze/test، تولید `pubspec.lock`، تولید golden baseline.
-- تصمیم مالک: P-30، P-31، P-32؛ دسترسی شبکه (pub.dev / storage.googleapis.com).
-- ذخیرهٔ پایدار انتخاب زبان؛ `PATCH /me` locale؛ OQ-CAL/BRAND/SMS باز.
+## ۳. شواهد CI (واقعی)
+- **SHA معتبر فعلی:** `df72a6c0302b2a52d3df454a583586c9e6e2a216` (شاخهٔ `ci/flutter-m2.7`، PR #22).
+- flutter-ci push Run `50469121367` ✅ و pull_request Run `50469127675` ✅؛ Backend ci pull_request Run `50469127699` ✅.
+- Flutter 3.38.5 / Dart 3.10.4؛ `pub get` ✅، `gen-l10n` ✅، `analyze`: «No issues found!»، `test`: «+20 ~1: All tests passed!» (۲۰ موفق، ۱ skip = golden).
+- تاریخچهٔ تلاش‌ها (فقط تاریخی): `d3835db` → `pub get` شکست (SDK بدون tag)؛ اصلاح workflow؛ `b3a2d0d` → analyze با ۱۷ مورد (nullable `AppLocalizations`، `copyWithPrevious`، `BuildContext` پس از await) → رفع؛ `4c07567` → analyze سبز و ۲ تست شکست (زبان دستگاه CI انگلیسی؛ فرض تست اشتباه بود) → `deviceLanguageProvider` قابل override؛ `5d8f82a` → هر دو Flutter run موفق (Runهای `50468807767`/`50468813664`)؛ `df72a6c` فقط شامل ادغام مستندات است و دوباره سبز شد.
+- شاخهٔ PR #20 (`hamdanesh-phase-02-m2.7`) workflow Flutter ندارد؛ کد/تست‌های آن داخل `df72a6c` اجرا شده‌اند.
 
-## ۴. محدودیت‌ها و اصلاحات پس از بازبینی (2026-12-18)
-1. **اعتبارسنجی:** `flutter pub get/gen-l10n/analyze/test` اجرا نشده؛ CI فعلی (push `50298414381` / pull_request `50298421693` روی `d018788`، ۵/۵) فقط Backend/مستندات را پوشش می‌دهد و جای Flutter را نمی‌گیرد. P-32 تأییدنشده است. **راه اجرای محلی (برای مالک/توسعه‌دهنده):** `cd mobile && flutter pub get && flutter gen-l10n && flutter analyze && flutter test`؛ سپس `flutter test --update-goldens --dart-define=RUN_GOLDEN=true test/golden_login_test.dart` و ثبت خروجی/نسخهٔ Flutter در این گزارش و کامیت `pubspec.lock` و golden. تا آن زمان هیچ نتیجه‌ای ادعا نمی‌شود.
-2. **Fake OTP:** پیش‌فرض `USE_FAKE_OTP=false`؛ فقط با opt-in صریح توسعه فعال می‌شود (تست‌ها با override در provider).
-3. **ذخیرهٔ توکن:** `InMemoryTokenStore` پایدار/امن نیست؛ P-30 تأییدنشده؛ ورود واقعی و ادعای production-ready تا حل Keychain/Keystore مسدود است. توکن در log/UI نمی‌آید (`ApiException.toString` بدون message).
-4. **locale (P-16):** انتخاب کاربر فقط در حافظه است؛ ذخیره/خواندن پایدار نیازمند ذخیره‌ساز (بستهٔ تأییدنشده یا P-30) و **محدودیت شناخته‌شدهٔ M2.7** است؛ همچنین `PATCH /me` برای `locale` فراخوانی نمی‌شود.
-5. **وابستگی‌ها:** `intl: any` (مطابق الگوی `flutter_localizations`) و constraintها بدون lockfile؛ حل نسخه از منبع رسمی ممکن نشد (pub.dev مسدود). `flutter_lints ^6.0.0`/`flutter_riverpod ^3.0.0` تأییدنشده‌اند.
-6. تا اجرای Flutter، هیچ‌یک از PERF-xx بالا «انجام‌شده با شواهد» نیست؛ وضعیت همه «کد نوشته شد، اجرا نشده» است.
-7. **timeout و نتیجهٔ نامعلوم:** هر تلاش deadline متصل به `AbortSignal` دارد؛ با timeout انتقال واقعاً abort می‌شود (پیش از retry GET). برای POST/PATCH، timeout/قطع شدن یعنی **نتیجهٔ سمت سرور نامعلوم** (`ApiException.outcomeUnknown=true`)؛ شکست قطعی فرض نمی‌شود و retry خودکار ندارد (تکرار امن فقط با Idempotency-Key در مراحل مالی/رزرو). abort سمت کلاینت اثر سرور را تضمین‌شده لغو نمی‌کند. تست‌ها نوشته شد، اجرا نشده. listenerهای `CancelToken` پس از settle حذف می‌شوند.
-
-## ۵. نتایج واقعی CI Flutter (P-32)
-- اجرای اول (`d3835db`): `pub get` شکست (SDK بدون tag ⇒ `0.0.0-unknown`) ⇒ اصلاح workflow (`fetch-tags`) توسط PR #22.
-- اجرای دوم (`b3a2d0d`): pub get و gen-l10n موفق؛ `flutter analyze` شکست با **۱۷ مورد** (nullable `AppLocalizations`، `copyWithPrevious` داخلی Riverpod، `BuildContext` پس از await). رفع: `nullable-getter: false` در `l10n.yaml`؛ حالت loading با `AsyncLoading<Profile>()` عمومی؛ `Navigator.of(context)` پیش از `await` + `context.mounted`.
-- اجرای سوم (`4c07567`): analyze **بدون مشکل**؛ تست‌ها: ۱۶ موفق، ۱ skip (golden)، **۲ شکست** در `login_widget_test` — علت: زبان دستگاه ران‌کنندهٔ CI انگلیسی بود و (طبق P-16) اپ LTR/en شد؛ تست‌ها زبان دستگاه را ثابت فرض می‌کردند. رفع: `deviceLanguageProvider` قابل override + تست جدید «زبان دستگاه en ⇒ LTR».
-- اجرای نهایی (`5d8f82a`): push Run `50468807767` و pull_request Run `50468813664`: **هر دو success**؛ `pub get`، `gen-l10n`، `analyze` («No issues found!») و `flutter test` («+20 ~1: All tests passed!» = ۲۰ موفق، ۱ skip golden).
-- **هنوز باز:** `pubspec.lock` (resolve در CI انجام شد ولی lock کامیت نشده)، `intl: any`، golden baseline، تست‌های integration/دستگاه، P-30 (Keychain/Keystore)، P-31 (`dio`)، ماندگاری locale. PERF-xx اکنون «کد + تست واحد اجراشده در CI»‌اند؛ اندازه‌گیری PERF-27 (روی دستگاه) انجام نشده.
+## ۴. کارهای باز / موانع تکمیل (حذف یا تأیید ضمنی نشده)
+1. `pubspec.lock` کامیت نشده (resolve در CI انجام می‌شود ولی lock پین نشده).
+2. `intl: any` (مطابق الگوی `flutter_localizations`)؛ پین/تأیید نسخه باز است.
+3. وضعیت تأیید `flutter_lints ^6.0.0` (و `flutter_riverpod ^3.0.0` فراتر از P-01) باز است.
+4. golden baseline تولید نشده؛ تست golden skip است (`--update-goldens --dart-define=RUN_GOLDEN=true` و کامیت baseline لازم است).
+5. **P-30:** ذخیرهٔ امن توکن (Keychain/Keystore) تأییدنشده؛ `InMemoryTokenStore` پایدار/امن نیست و ورود واقعی/ادعای production-ready تا حل آن مسدود است. توکن در log/UI نمی‌آید.
+6. **P-31:** `dio` تأییدنشده؛ HTTP فعلی `dart:io` است.
+7. **locale:** انتخاب کاربر فقط در حافظه است (ماندگاری نیازمند ذخیره‌ساز تأییدنشده)؛ `PATCH /me` برای `locale` فراخوانی نمی‌شود.
+8. **PERF-27:** اندازه‌گیری روی دستگاه واقعی انجام نشده؛ تست integration/دستگاه نیست.
+9. OQ-CAL / OQ-BRAND / OQ-SMS باز. Fake OTP فقط با `USE_FAKE_OTP=true` (پیش‌فرض false).
+10. **timeout:** برای POST/PATCH، timeout یعنی نتیجهٔ سمت سرور نامعلوم (`ApiException.outcomeUnknown=true`) و retry خودکار ندارد؛ تکرار امن فقط با Idempotency-Key در مراحل مالی/رزرو؛ abort سمت کلاینت اثر سرور را لغو نمی‌کند.
