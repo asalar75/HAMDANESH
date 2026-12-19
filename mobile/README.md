@@ -1,6 +1,6 @@
 # mobile — اسکلت Flutter (M2.7)
 
-**وضعیت اعتبارسنجی: اجرا نشده.** در محیط عامل Flutter/Dart و pub.dev در دسترس نبود؛ `flutter pub get/analyze/test` هنوز اجرا نشده و `pubspec.lock` وجود ندارد. جزئیات: `docs/reports/PHASE-02-M2.7-REPORT.md`.
+**وضعیت اعتبارسنجی:** `pub get / gen-l10n / analyze / test` در CI اختصاصی Flutter (P-32) اجرا و موفق شد؛ `pubspec.lock`، golden baseline، P-30 و P-31 باز است. جزئیات و SHA: `docs/reports/PHASE-02-M2.7-REPORT.md` §۳–۴.
 
 ```
 flutter pub get && flutter gen-l10n && flutter analyze && flutter test
