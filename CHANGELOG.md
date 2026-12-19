@@ -3,7 +3,7 @@
 قالب بر پایهٔ [Keep a Changelog](https://keepachangelog.com/) است. تاریخ‌ها به‌صورت UTC/میلادی ثبت می‌شوند.
 
 ## [Unreleased] — M2.7 (پیش‌نویس، اعتبارسنجی‌نشده)
-- افزودن اسکلت `mobile/` (Flutter، Riverpod، fa/en ARB، OTP ساختگی، `/me`)؛ **analyze/test اجرا نشده** (Flutter در sandbox در دسترس نبود). جزئیات: `docs/reports/PHASE-02-M2.7-REPORT.md`.
+- افزودن اسکلت `mobile/` (Flutter، Riverpod، fa/en ARB، OTP ساختگی، `/me`)؛ analyze/test در CI اختصاصی Flutter (P-32) اجرا و موفق شد (۲۰ تست موفق، ۱ skip golden)؛ lockfile/golden/P-30/P-31 باز. جزئیات: `docs/reports/PHASE-02-M2.7-REPORT.md`.
 
 ## [Unreleased]
 
