@@ -1,8 +1,8 @@
-/// ذخیرهٔ توکن.
+/// ذخیرهٔ توکن (interface ثابت).
 ///
-/// ⚠️ نیاز قطعی (SECURITY.md §8): Keychain/Keystore. بستهٔ `flutter_secure_storage` (P-30) هنوز
-/// **تأیید نشده**؛ پیاده‌سازی فعلی [InMemoryTokenStore] ناپایدار است (با بستن اپ پاک می‌شود)
-/// و **جایگزین ذخیرهٔ امن نیست**. پس از تأیید P-30 فقط یک پیاده‌سازی دیگر از این interface اضافه می‌شود.
+/// - `SecureTokenStore` (P-30؛ Keychain/Keystore از طریق `flutter_secure_storage`) پیاده‌سازی
+///   production است و در `main.dart` تزریق می‌شود.
+/// - [InMemoryTokenStore] فقط برای تست/پیش‌فرض Provider است؛ ناپایدار و **غیر production**.
 abstract class TokenStore {
   String? get accessToken;
   String? get refreshToken;

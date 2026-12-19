@@ -14,6 +14,8 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.0.0 # P-01 (مصوب)؛ بدون codegen
   intl: any # هم‌نسخه با flutter_localizations
+  # P-30 (Approved مشروط، 2026-12-19): ذخیرهٔ امن توکن در Keychain/Keystore؛ نسخهٔ دقیق (pin)
+  flutter_secure_storage: 11.2.0
 
 dev_dependencies:
   flutter_test:

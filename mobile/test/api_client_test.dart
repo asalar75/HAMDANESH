@@ -224,6 +224,31 @@ void main() {
     expect(store.accessToken, 'new');
   });
 
+  test('refresh rejected (401) clears stored tokens (session ended)', () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    final c = make((r) async {
+      if (r.uri.path.endsWith('/auth/token/refresh')) {
+        return const RawResponse(401, '{"error":{"code":"invalid_refresh_token"}}');
+      }
+      return const RawResponse(401, '{"error":{"code":"token_expired"}}');
+    }, store);
+    await expectLater(c.get('/a'), throwsA(isA<ApiException>()));
+    expect(store.accessToken, isNull);
+    expect(store.refreshToken, isNull);
+  });
+
+  test('refresh network failure keeps tokens (not a definitive rejection)', () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    final c = make((r) async {
+      if (r.uri.path.endsWith('/auth/token/refresh')) throw Exception('offline');
+      return const RawResponse(401, '{"error":{"code":"token_expired"}}');
+    }, store);
+    await expectLater(c.get('/a'), throwsA(isA<ApiException>()));
+    expect(store.refreshToken, 'r1');
+  });
+
   test('error code parsed from error envelope', () async {
     final c = make((r) async => const RawResponse(403, '{"error":{"code":"account_restricted"}}'),
         InMemoryTokenStore());
