@@ -86,10 +86,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 onPressed: _busy
                     ? null
                     : () => _run(() async {
+                          final nav = Navigator.of(context); // پیش از await
                           await repo.verifyOtp(
                               challengeId: _challenge!.challengeId, code: _code.text.trim());
-                          if (!mounted) return;
-                          await Navigator.of(context).pushReplacement(
+                          if (!context.mounted) return;
+                          await nav.pushReplacement(
                               MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
                         }),
                 child: Text(l.verifyOtp)),
