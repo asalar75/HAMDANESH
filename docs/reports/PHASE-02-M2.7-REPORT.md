@@ -1,6 +1,6 @@
 # گزارش M2.7 — اسکلت Flutter (پیش‌نویس؛ اعتبارسنجی‌نشده)
 
-> **وضعیت:** کد نوشته شد ولی **هیچ‌کدام از `flutter pub get / gen-l10n / analyze / test` اجرا نشد.** دلیل: در محیط عامل Flutter/Dart نصب نیست و `pub.dev` و `storage.googleapis.com` با HTTP 403 مسدودند. بنابراین `pubspec.lock` تولید نشده، نسخه‌ها از منبع رسمی تأیید/پین نشده‌اند و معیار پایان («analyze/test سبز») **برآورده نشده است**. تا اجرای واقعی (CI تأییدشده P-32 یا اجرای مالک) این PR نباید آمادهٔ ادغام تلقی شود.
+> **وضعیت (2026-12-19):** `flutter pub get / gen-l10n / analyze / test` در CI اختصاصی Flutter (P-32، PR #22، Flutter 3.38.5 / Dart 3.10.4) روی HEAD شاخهٔ `ci/flutter-m2.7` **با موفقیت اجرا شد** (جزئیات §۵). `pubspec.lock` هنوز نیست، golden baseline تولید نشده و P-30/P-31 تأییدنشده‌اند؛ پس ادغام بدون تأیید مالک و رفع این موارد ممنوع است.
 
 ## ۱. دامنهٔ نوشته‌شده
 - `mobile/` طبق P-12: `lib/{app,core,features,l10n}`؛ Riverpod 3.x بدون codegen (P-01)؛ fa پیش‌فرض + en با ARB/`gen_l10n` (P-16)؛ RTL خودکار با Locale؛ تم موقت.
@@ -35,3 +35,10 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 5. **وابستگی‌ها:** `intl: any` (مطابق الگوی `flutter_localizations`) و constraintها بدون lockfile؛ حل نسخه از منبع رسمی ممکن نشد (pub.dev مسدود). `flutter_lints ^6.0.0`/`flutter_riverpod ^3.0.0` تأییدنشده‌اند.
 6. تا اجرای Flutter، هیچ‌یک از PERF-xx بالا «انجام‌شده با شواهد» نیست؛ وضعیت همه «کد نوشته شد، اجرا نشده» است.
 7. **timeout و نتیجهٔ نامعلوم:** هر تلاش deadline متصل به `AbortSignal` دارد؛ با timeout انتقال واقعاً abort می‌شود (پیش از retry GET). برای POST/PATCH، timeout/قطع شدن یعنی **نتیجهٔ سمت سرور نامعلوم** (`ApiException.outcomeUnknown=true`)؛ شکست قطعی فرض نمی‌شود و retry خودکار ندارد (تکرار امن فقط با Idempotency-Key در مراحل مالی/رزرو). abort سمت کلاینت اثر سرور را تضمین‌شده لغو نمی‌کند. تست‌ها نوشته شد، اجرا نشده. listenerهای `CancelToken` پس از settle حذف می‌شوند.
+
+## ۵. نتایج واقعی CI Flutter (P-32)
+- اجرای اول (`d3835db`): `pub get` شکست (SDK بدون tag ⇒ `0.0.0-unknown`) ⇒ اصلاح workflow (`fetch-tags`) توسط PR #22.
+- اجرای دوم (`b3a2d0d`): pub get و gen-l10n موفق؛ `flutter analyze` شکست با **۱۷ مورد** (nullable `AppLocalizations`، `copyWithPrevious` داخلی Riverpod، `BuildContext` پس از await). رفع: `nullable-getter: false` در `l10n.yaml`؛ حالت loading با `AsyncLoading<Profile>()` عمومی؛ `Navigator.of(context)` پیش از `await` + `context.mounted`.
+- اجرای سوم (`4c07567`): analyze **بدون مشکل**؛ تست‌ها: ۱۶ موفق، ۱ skip (golden)، **۲ شکست** در `login_widget_test` — علت: زبان دستگاه ران‌کنندهٔ CI انگلیسی بود و (طبق P-16) اپ LTR/en شد؛ تست‌ها زبان دستگاه را ثابت فرض می‌کردند. رفع: `deviceLanguageProvider` قابل override + تست جدید «زبان دستگاه en ⇒ LTR».
+- اجرای نهایی (`5d8f82a`): push Run `50468807767` و pull_request Run `50468813664`: **هر دو success**؛ `pub get`، `gen-l10n`، `analyze` («No issues found!») و `flutter test` («+20 ~1: All tests passed!» = ۲۰ موفق، ۱ skip golden).
+- **هنوز باز:** `pubspec.lock` (resolve در CI انجام شد ولی lock کامیت نشده)، `intl: any`، golden baseline، تست‌های integration/دستگاه، P-30 (Keychain/Keystore)، P-31 (`dio`)، ماندگاری locale. PERF-xx اکنون «کد + تست واحد اجراشده در CI»‌اند؛ اندازه‌گیری PERF-27 (روی دستگاه) انجام نشده.
