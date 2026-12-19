@@ -1,11 +1,11 @@
-# گزارش M2.7 — اسکلت Flutter (Draft؛ CI Flutter سبز، موارد باز پابرجا)
+# گزارش M2.7 — اسکلت Flutter (Draft؛ P-30 در کد پیاده‌شده، پذیرش production مسدود)
 
-> **خلاصهٔ وضعیت (2026-12-19):** P-32 (CI موبایل) **Approved** است و CI اختصاصی Flutter (PR #22) روی SHA `df72a6c0302b2a52d3df454a583586c9e6e2a216` اجرا و موفق شده است. **شواهد CI** در §۳ و **کارهای باز / موانع تکمیل** در §۴ جدا آمده‌اند. موارد باز حذف یا تأیید ضمنی نشده‌اند؛ هیچ PR بدون تأیید نهایی مالک ادغام نمی‌شود.
+> **خلاصهٔ وضعیت (2026-12-20):** P-32 (CI موبایل) **Approved** و P-30 (`flutter_secure_storage` 11.2.0) **Approved مشروط** و در کد پیاده شده است (§۳‑ب)؛ CI کامل (analyze + ۳۱ تست + ۱ golden skip) روی PR #22 سبز است. **ولی** پذیرش نهایی و ورود production مسدود است: پروژهٔ native (`mobile/android`, `mobile/ios`) وجود ندارد، هیچ تست Android/iOS اجرا نشده و `pubspec.lock` کامیت نشده. P-31 **باز و تأییدنشده** است. شواهد CI در §۳/§۳‑ب و کارهای باز در §۴. هیچ PR بدون تأیید نهایی مالک ادغام نمی‌شود.
 
 ## ۱. دامنهٔ نوشته‌شده
 - `mobile/` طبق P-12: `lib/{app,core,features,l10n}`؛ Riverpod 3.x بدون codegen (P-01)؛ fa پیش‌فرض + en با ARB/`gen_l10n` (P-16)؛ RTL خودکار با Locale؛ تم موقت.
 - ورود OTP با `FakeAuthRepository` (کد `000000`؛ OQ-SMS باز)؛ `HttpAuthRepository` روی قرارداد موجود؛ `ProfileRepository` روی `GET/PATCH /me`؛ refresh rotation تک‌پروازی در `HttpApiClient`.
-- HTTP با `dart:io` (بدون وابستگی؛ P-31 تأییدنشده)؛ ذخیرهٔ توکن فقط `InMemoryTokenStore` (**جایگزین Keychain/Keystore نیست**؛ P-30 تأییدنشده).
+- HTTP با `dart:io` (بدون وابستگی؛ P-31 باز و تأییدنشده)؛ ذخیرهٔ توکن: `SecureTokenStore` روی `flutter_secure_storage 11.2.0` (P-30 Approved مشروط؛ §۳‑ب) پشت `TokenStore`؛ `InMemoryTokenStore` فقط تست/پیش‌فرض Provider و غیر production. **تا وجود پروژهٔ native و تست دستگاه، ذخیرهٔ امن در عمل آزمایش نشده است.**
 - تست‌ها: `api_client_test`، `locale_test`، `login_widget_test` (RTL/LTR، OTP ساختگی، پیام ARB از `error.code`)، `golden_login_test` (skip تا تولید baseline).
 
 
@@ -59,7 +59,7 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 3. وضعیت تأیید `flutter_lints ^6.0.0` (و `flutter_riverpod ^3.0.0` فراتر از P-01) باز است.
 4. golden baseline تولید نشده؛ تست golden skip است (`--update-goldens --dart-define=RUN_GOLDEN=true` و کامیت baseline لازم است).
 5. **P-30:** Approved مشروط و پیاده‌شده در کد (§۳‑ب)؛ مانع production باقی است: نبود پروژهٔ native و تست دستگاه Android/iOS؛ backup/minSdk اعمال نشده.
-6. **P-31:** `dio` تأییدنشده؛ HTTP فعلی `dart:io` است.
+6. **P-31:** باز و تأییدنشده؛ دو گزینهٔ باز: (الف) ادامهٔ `dart:io` (توصیهٔ فعلی؛ نیازهای M2.7 پیاده و تست‌شده، بدون وابستگی جدید)، (ب) بستهٔ HTTP (`http` یا `dio`؛ سطح API/ابزار بیشتر با هزینهٔ وابستگی). HTTP فعلی `dart:io` است و تغییر نکرده.
 7. **locale:** انتخاب کاربر فقط در حافظه است (ماندگاری نیازمند ذخیره‌ساز تأییدنشده)؛ `PATCH /me` برای `locale` فراخوانی نمی‌شود.
 8. **PERF-27:** اندازه‌گیری روی دستگاه واقعی انجام نشده؛ تست integration/دستگاه نیست.
 9. OQ-CAL / OQ-BRAND / OQ-SMS باز. Fake OTP فقط با `USE_FAKE_OTP=true` (پیش‌فرض false).
