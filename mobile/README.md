@@ -6,4 +6,4 @@
 flutter pub get && flutter gen-l10n && flutter analyze && flutter test
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000 --dart-define=USE_FAKE_OTP=true  # Fake فقط با opt-in؛ پیش‌فرض false
 ```
-OTP ساختگی: کد `000000` (فقط Fake؛ OQ-SMS باز). ذخیرهٔ توکن فعلاً فقط حافظه (P-30 تأییدنشده).
+OTP ساختگی: کد `000000` (فقط Fake؛ OQ-SMS باز). ذخیرهٔ توکن: `SecureTokenStore` (P-30؛ `flutter_secure_storage 11.2.0`)؛ پروژهٔ native و تست دستگاه هنوز نیست.
