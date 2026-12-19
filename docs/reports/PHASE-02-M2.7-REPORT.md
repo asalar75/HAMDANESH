@@ -14,7 +14,7 @@
 |---|---|
 | 01 | AsyncValue + skeleton؛ در widget test CI اجرا شد |
 | 03 | dedupe GET؛ کلید = توکن دسترسی فعلی + زبان + مسیر/query؛ تست واحد در CI موفق |
-| 09 | فقط وابستگی‌های مصوب (flutter, flutter_localizations, flutter_riverpod, intl) + dev: flutter_test, flutter_lints؛ `pubspec.lock` کامیت نشده |
+| 09 | دسته‌بندی وابستگی‌ها: `flutter`/`flutter_localizations`/`flutter_test` از SDK؛ `flutter_riverpod ^3.0.0` طبق P-01 (Approved؛ constraint دقیق بدون lock پین نشده)؛ `intl: any` بدون pin و وضعیت نسخه **باز**؛ `flutter_lints ^6.0.0` **تأیید مستقل ندارد** (Approved تلقی نمی‌شود)؛ `pubspec.lock` کامیت نشده. P-32 فقط CI را تأیید می‌کند، نه هیچ بسته‌ای |
 | 13 | timeout 15s؛ retry یک‌باره فقط GET؛ POST/PATCH بدون retry؛ تست واحد در CI موفق |
 | 16 | لغو واقعی `CancelToken`→`AbortSignal`→abort درخواست؛ GET مشترک فقط با لغو همهٔ مصرف‌کننده‌ها abort می‌شود؛ شمارندهٔ نسل در controller؛ تست واحد در CI موفق. لغو POST/PATCH اثر سمت سرور را تضمین نمی‌کند |
 | 21 | `ListView.builder` |
@@ -24,11 +24,16 @@
 PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده نشده.
 
 ## ۳. شواهد CI (واقعی)
-- **SHA معتبر فعلی:** `df72a6c0302b2a52d3df454a583586c9e6e2a216` (شاخهٔ `ci/flutter-m2.7`، PR #22).
-- flutter-ci push Run `50469121367` ✅ و pull_request Run `50469127675` ✅؛ Backend ci pull_request Run `50469127699` ✅.
-- Flutter 3.38.5 / Dart 3.10.4؛ `pub get` ✅، `gen-l10n` ✅، `analyze`: «No issues found!»، `test`: «+20 ~1: All tests passed!» (۲۰ موفق، ۱ skip = golden).
-- تاریخچهٔ تلاش‌ها (فقط تاریخی): `d3835db` → `pub get` شکست (SDK بدون tag)؛ اصلاح workflow؛ `b3a2d0d` → analyze با ۱۷ مورد (nullable `AppLocalizations`، `copyWithPrevious`، `BuildContext` پس از await) → رفع؛ `4c07567` → analyze سبز و ۲ تست شکست (زبان دستگاه CI انگلیسی؛ فرض تست اشتباه بود) → `deviceLanguageProvider` قابل override؛ `5d8f82a` → هر دو Flutter run موفق (Runهای `50468807767`/`50468813664`)؛ `df72a6c` فقط شامل ادغام مستندات است و دوباره سبز شد.
-- شاخهٔ PR #20 (`hamdanesh-phase-02-m2.7`) workflow Flutter ندارد؛ کد/تست‌های آن داخل `df72a6c` اجرا شده‌اند.
+**مرزبندی:** workflow Flutter (P-32) در PR #22 است و شاخهٔ آن (`ci/flutter-m2.7`) روی base = شاخهٔ PR #20 ساخته شده؛ بنابراین Runهای Flutter **مستقیماً متعلق به SHA شاخهٔ PR #20 نیستند**؛ آن‌ها همان کد `mobile/` را اجرا می‌کنند (ادغام شاخهٔ M2.7 در شاخهٔ CI). روی شاخهٔ PR #20 فقط CI عمومی (Backend) اجرا می‌شود.
+
+**آخرین شواهد (قبل از commit این اصلاح):**
+- PR #22: HEAD `767d9e1e69081758e9db26e7c4031efaa5ea250a`؛ base آن HEAD وقت PR #20 = `f3c5e284a70bc0de1f0c514db84962ee0c37593a`.
+- Flutter push Run `50479618485` ✅؛ Flutter pull_request Run `50479621676` ✅؛ Backend pull_request Run `50479621742` ✅ (۵/۵).
+- PR #20 (`f3c5e28`): CI عمومی push `50479615043` ✅ و pull_request `50479620251` ✅.
+- Flutter 3.38.5 / Dart 3.10.4؛ `pub get`، `gen-l10n`، `analyze` («No issues found!») و `test` (۲۰ موفق، ۱ skip = golden) موفق؛ کد `mobile/lib|test` از `df72a6c` تاکنون تغییری نکرده و commitهای بعدی فقط مستندات‌اند.
+- Runهای commit همین اصلاح مستندات در کامنت PR #20/#22 و Issue #18 ثبت می‌شوند (گزارش نمی‌تواند SHA خودش را شامل شود).
+
+**سابقه (فقط تاریخی، نه شاهد فعلی):** `df72a6c0302b2a52d3df454a583586c9e6e2a216` با Runهای Flutter `50469121367`/`50469127675` و Backend `50469127699`. تلاش‌های قبلی: `d3835db` → `pub get` شکست (SDK بدون tag)؛ `b3a2d0d` → analyze با ۱۷ مورد؛ `4c07567` → analyze سبز و ۲ تست شکست (زبان دستگاه CI انگلیسی؛ فرض تست اشتباه) ؛ `5d8f82a` → موفق (`50468807767`/`50468813664`).
 
 ## ۴. کارهای باز / موانع تکمیل (حذف یا تأیید ضمنی نشده)
 1. `pubspec.lock` کامیت نشده (resolve در CI انجام می‌شود ولی lock پین نشده).
