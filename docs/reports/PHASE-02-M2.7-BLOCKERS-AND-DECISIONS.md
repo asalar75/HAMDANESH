@@ -15,7 +15,7 @@
 **سابقهٔ مبنای اولیهٔ این گزارش (2026-12-19، قبل از P-30):** PR #20 `c445d74`، PR #22 `3ae5149`، ۲۰ تست + ۱ skip، Flutter 3.38.5 (SHA SDK `f6ff1529fd6d8af5f706051d9251ac9231c83407`) / Dart 3.10.4. pubspec: `sdk ^3.9.0`، `flutter_riverpod ^3.0.0`، `intl: any`، `flutter_lints ^6.0.0`، بدون lock؛ از آن زمان فقط `flutter_secure_storage: 11.2.0` (pin دقیق) اضافه شد.
 
 ## ۱. محدودیت روش و کیفیت منابع (صادقانه)
-- محیط عامل به `pub.dev` و `storage.googleapis.com` دسترسی مستقیم ندارد؛ اطلاعات بسته‌ها از طریق ابزار خواندن صفحه (WebFetch) از **نسخهٔ ذخیره‌شدهٔ (cache) صفحات pub.dev/GitHub** گرفته شد و تاریخ بازیابی هر صفحه 2026-10 تا 2026-12 است. چند صفحه کوتاه‌شده بود. پیش از تصمیم نهایی باید **مالک یا CI** نسخه/مجوز/تاریخ را روی منبع زنده تأیید کند؛ جداسازی شواهد زنده/cache در §۵ آمده است (ادعای سازگاری/مجوز P-30 به منابع §۵‑الف وصل است).
+- محیط عامل به `pub.dev` و `storage.googleapis.com` دسترسی مستقیم ندارد؛ بنابراین روش دریافت همهٔ منابع یکسان نبود. برای P-30، صفحهٔ رسمی API نسخه، changelog و license در pub.dev هنگام بازبینی بدون برچسب `stored copy` دریافت شدند و CI نیز resolve واقعی نسخهٔ 11.2.0 را نشان داد؛ این‌ها مبنای ادعاهای نسخه/SDK/مجوز در §۵‑الف هستند، نه ادعای دسترسی مستقیم محیط عامل به registry. صفحات README و مقایسهٔ گزینه‌های دیگر (از جمله `http`، `dio` و `biometric_storage`) cache/قدیمی یا کوتاه‌شده‌اند و در §۵‑ب جدا شده‌اند؛ پیش از هر تصمیم دربارهٔ آن‌ها باید منبع رسمی روز دوباره بررسی شود.
 - هیچ بسته‌ای نصب یا در `pubspec` اضافه نشد و هیچ API بسته‌ها اجرا نشد؛ ادعاهای رفتاری زیر از README/changelog رسمی بسته‌هاست، نه از آزمایش.
 - جزئیات پشتیبان‌گیری iOS، ماندگاری پس از نصب مجدد و رفتار دقیق نسخهٔ 11 در README نیامده («بیان نشده») و باید در طراحی تست دستگاه بررسی شود.
 
@@ -112,7 +112,7 @@
 **روش پیشنهادی:** `flutter create --platforms=android,ios --project-name hamdanesh mobile` با Flutter 3.38.5 (فقط توسط مالک/CI تأییدشده؛ نه دستی). این کار `pubspec.yaml`/`lib` موجود را بازنویسی نمی‌کند ولی فایل‌های زیر را اضافه می‌کند (فهرست از ساختار استاندارد قالب Flutter؛ **نسخهٔ دقیق قالب باید پس از ایجاد بازبینی شود**):
 - Android: `mobile/android/` شامل `settings.gradle(.kts)`، `build.gradle(.kts)`، `gradle.properties`، `gradle/wrapper/*`، `app/build.gradle(.kts)`، `app/src/main/AndroidManifest.xml`، `app/src/main/kotlin/.../MainActivity.kt`، منابع (`res/`)، و debug/profile manifest.
 - iOS: `mobile/ios/` شامل `Runner.xcodeproj`، `Runner.xcworkspace`، `Runner/AppDelegate.swift`، `Runner/Info.plist`، `Assets.xcassets`، `Flutter/*.xcconfig`.
-- تغییرات کمینهٔ دستی پس از ایجاد: `AndroidManifest.xml` ⇒ `android:allowBackup="false"` + قواعد exclude داده‌های افزونه (نام دقیق فایل‌ها طبق README **زندهٔ** نسخهٔ 11.2.0 راستی‌آزمایی شود)؛ `minSdk` ≥ 23 (مقدار پیش‌فرض قالب بررسی شود)؛ iOS: بدون entitlement اضافه برای Keychain پیش‌فرض (macOS خارج از دامنه).
+- تغییرات کمینهٔ دستی پس از ایجاد: `AndroidManifest.xml` ⇒ `android:allowBackup="false"` + قواعد exclude داده‌های افزونه (نام دقیق فایل‌ها طبق README **زندهٔ** نسخهٔ 11.2.0 راستی‌آزمایی شود)؛ `minSdk` ≥ 24 (مبنای سازگاری Flutter 3.38.5 و `flutter_secure_storage 11.2.0`; قالب Flutter و CI باید مقدار نهایی را تأیید کنند)؛ iOS: بدون entitlement اضافه برای Keychain پیش‌فرض (macOS خارج از دامنه).
 
 **تصمیم‌های مالک لازم:** (۱) تأیید ایجاد scaffold؛ (۲) **applicationId / bundle identifier** (مرتبط با هویت/برند؛ OQ-BRAND باز است ⇒ مقدار موقت صریح یا انتظار)؛ (۳) نام نمایشی موقت اپ؛ (۴) هر نیاز امضا/signing (فعلاً خارج از دامنه).
 
