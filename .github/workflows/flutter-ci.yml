@@ -1,0 +1,63 @@
+name: flutter-ci
+
+on:
+  push:
+    branches:
+      - ci/flutter-m2.7
+      - hamdanesh-phase-02-m2.7
+  pull_request:
+    branches:
+      - hamdanesh-phase-02-m2.7
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Flutter analyze and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned official Flutter SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flutter/flutter
+          ref: f6ff1529fd6d8af5f706051d9251ac9231c83407 # Flutter 3.38.5
+          path: .flutter-sdk
+          fetch-depth: 0 # Flutter derives its SDK version from Git tags/history
+          persist-credentials: false
+
+      - name: Add Flutter SDK to PATH
+        run: echo "${GITHUB_WORKSPACE}/.flutter-sdk/bin" >> "${GITHUB_PATH}"
+
+      - name: Verify Flutter and Dart toolchain
+        run: |
+          flutter --version
+          dart --version
+
+      - name: Resolve existing mobile dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Generate localization code
+        working-directory: mobile
+        run: flutter gen-l10n
+
+      - name: Analyze Flutter code
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: flutter test --reporter expanded
