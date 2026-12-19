@@ -31,8 +31,7 @@ class ProfileController extends AsyncNotifier<Profile> {
   Future<void> saveDisplayName(String? name) async {
     final my = ++_gen;
     _cancel?.cancel();
-    final prev = state;
-    state = const AsyncLoading<Profile>().copyWithPrevious(prev); // بدون optimistic UI
+    state = const AsyncLoading<Profile>(); // API عمومی؛ بدون optimistic UI
     final next = await AsyncValue.guard(
         () => ref.read(profileRepositoryProvider).updateDisplayName(name));
     if (my == _gen) state = next;
