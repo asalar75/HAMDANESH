@@ -18,21 +18,31 @@ class SecureTokenStore implements TokenStore {
   /// restore/backup) ⇒ نشست نامعتبر؛ مقادیر ناقص پاک می‌شود و کاربر باید دوباره وارد شود.
   static Future<SecureTokenStore> create(SecureKeyValue kv) async {
     final s = SecureTokenStore._(kv);
+    String? a;
+    String? r;
+    var readFailed = false;
     try {
-      final a = await kv.read(accessKey);
-      final r = await kv.read(refreshKey);
-      if (a != null && r != null && a.isNotEmpty && r.isNotEmpty) {
-        s._a = a;
-        s._r = r;
-      } else if (a != null || r != null) {
-        await s._wipe(); // جفت ناقص ⇒ نامعتبر
-      }
+      a = await kv.read(accessKey);
+      r = await kv.read(refreshKey);
     } catch (_) {
-      s._a = null;
-      s._r = null;
+      // خطای خواندن (مثلاً کلید Keystore نامعتبر پس از restore) ⇒ نشست نامعتبر.
+      readFailed = true;
+    }
+
+    if (!readFailed && a != null && r != null && a.isNotEmpty && r.isNotEmpty) {
+      s._a = a;
+      s._r = r;
+      return s;
+    }
+
+    // جفت ناقص یا خطای خواندن: هر دو کلید باید مستقل پاک شوند.
+    // اگر پاک‌سازی native قابل تأیید نباشد، از راه‌اندازی بی‌صدا با وضعیت مبهم خودداری می‌کنیم.
+    if (readFailed || a != null || r != null) {
       try {
         await s._wipe();
-      } catch (_) {}
+      } catch (_) {
+        throw StateError('Secure token cleanup failed; refusing to initialize session.');
+      }
     }
     return s;
   }
@@ -53,7 +63,9 @@ class SecureTokenStore implements TokenStore {
       _r = null;
       try {
         await _wipe();
-      } catch (_) {}
+      } catch (_) {
+        throw StateError('Secure token cleanup failed; session remains signed out in memory.');
+      }
       rethrow;
     }
     _a = access;
@@ -68,8 +80,22 @@ class SecureTokenStore implements TokenStore {
   }
 
   Future<void> _wipe() async {
-    await _kv.delete(accessKey);
-    await _kv.delete(refreshKey);
+    // هر دو حذف مستقل اجرا می‌شوند؛ شکست حذف access مانع تلاش برای refresh نیست.
+    var failed = false;
+    try {
+      await _kv.delete(accessKey);
+    } catch (_) {
+      failed = true;
+    }
+    try {
+      await _kv.delete(refreshKey);
+    } catch (_) {
+      failed = true;
+    }
+    if (failed) {
+      // علت native عمداً منتشر/لاگ نمی‌شود تا هیچ دادهٔ حساس احتمالی افشا نشود.
+      throw StateError('Secure token cleanup failed; native storage may retain stale credentials.');
+    }
   }
 
   @override
