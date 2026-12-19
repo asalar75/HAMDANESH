@@ -8,6 +8,8 @@ class FakeKv implements SecureKeyValue {
   final Map<String, String> data = {};
   bool failRead = false;
   bool failWrite = false;
+  final Set<String> failDeleteKeys = {};
+  final List<String> deleteAttempts = [];
   bool failDelete = false;
   @override
   Future<String?> read(String k) async {
@@ -23,7 +25,10 @@ class FakeKv implements SecureKeyValue {
 
   @override
   Future<void> delete(String k) async {
-    if (failDelete) throw Exception('delete failed');
+    deleteAttempts.add(k);
+    if (failDelete || failDeleteKeys.contains(k)) {
+      throw Exception('delete failed');
+    }
     data.remove(k);
   }
 }
@@ -49,14 +54,42 @@ void main() {
     expect((await SecureTokenStore.create(kv)).refreshToken, isNull);
   });
 
-  test('clear still drops in-memory tokens if native delete fails', () async {
+  test('clear attempts refresh deletion even when access deletion fails', () async {
     final kv = FakeKv();
     final s = await SecureTokenStore.create(kv);
     await s.save(access: 'A1', refresh: 'R1');
-    kv.failDelete = true;
-    await expectLater(s.clear(), throwsException);
+    kv.failDeleteKeys.add(SecureTokenStore.accessKey);
+
+    await expectLater(s.clear(), throwsStateError);
+    expect(kv.deleteAttempts, [SecureTokenStore.accessKey, SecureTokenStore.refreshKey]);
+    expect(kv.data.containsKey(SecureTokenStore.accessKey), isTrue);
+    expect(kv.data.containsKey(SecureTokenStore.refreshKey), isFalse);
     expect(s.accessToken, isNull);
     expect(s.refreshToken, isNull);
+  });
+
+  test('clear attempts access deletion even when refresh deletion fails', () async {
+    final kv = FakeKv();
+    final s = await SecureTokenStore.create(kv);
+    await s.save(access: 'A1', refresh: 'R1');
+    kv.failDeleteKeys.add(SecureTokenStore.refreshKey);
+
+    await expectLater(s.clear(), throwsStateError);
+    expect(kv.deleteAttempts, [SecureTokenStore.accessKey, SecureTokenStore.refreshKey]);
+    expect(kv.data.containsKey(SecureTokenStore.accessKey), isFalse);
+    expect(kv.data.containsKey(SecureTokenStore.refreshKey), isTrue);
+    expect(s.accessToken, isNull);
+    expect(s.refreshToken, isNull);
+  });
+
+  test('create refuses initialization when native cleanup cannot be confirmed', () async {
+    final kv = FakeKv();
+    kv.data[SecureTokenStore.accessKey] = 'A1';
+    kv.failRead = true;
+    kv.failDeleteKeys.add(SecureTokenStore.accessKey);
+
+    await expectLater(SecureTokenStore.create(kv), throwsStateError);
+    expect(kv.deleteAttempts, [SecureTokenStore.accessKey, SecureTokenStore.refreshKey]);
   });
 
   test('rotation: refresh replaces both tokens', () async {
