@@ -24,7 +24,7 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 
 ## ۳. موارد باز
 - اجرای واقعی analyze/test، تولید `pubspec.lock`، تولید golden baseline.
-- تصمیم مالک: P-30 و P-31 همچنان باز؛ P-32 در 2026-12-19 برای CI اختصاصی Flutter تأیید شد. دسترسی شبکهٔ runnerهای GitHub به pub.dev و Flutter SDK باید در اجرای workflow اثبات شود.
+- تصمیم مالک: P-30 و P-31 همچنان باز؛ P-32 در 2026-12-19 برای CI اختصاصی Flutter تأیید شد. دسترسی شبکهٔ runnerهای GitHub به pub.dev و Flutter SDK باید در اجرای workflow اثبات شود. اجرای نخست Run `50465787158` نشان داد checkout کم‌عمق SDK باعث شناسایی نسخه به‌صورت `0.0.0-unknown` و شکست حل `flutter_test` شد؛ workflow اصلاح شد تا checkout SDK با `fetch-depth: 0` تگ‌ها/تاریخچهٔ لازم را دریافت کند. نتیجهٔ اجرای اصلاح‌شده هنوز در انتظار است.
 - ذخیرهٔ پایدار انتخاب زبان؛ `PATCH /me` locale؛ OQ-CAL/BRAND/SMS باز.
 
 ## ۴. محدودیت‌ها و اصلاحات پس از بازبینی (2026-12-18)
