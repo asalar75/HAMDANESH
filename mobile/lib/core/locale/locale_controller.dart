@@ -13,10 +13,13 @@ Locale resolveLocale({String? userChoice, String? deviceLanguage}) {
   return const Locale('fa');
 }
 
+/// زبان دستگاه؛ برای تست‌پذیری قابل override است.
+final deviceLanguageProvider =
+    Provider<String?>((_) => PlatformDispatcher.instance.locale.languageCode);
+
 class LocaleController extends Notifier<Locale> {
   @override
-  Locale build() => resolveLocale(
-      deviceLanguage: PlatformDispatcher.instance.locale.languageCode);
+  Locale build() => resolveLocale(deviceLanguage: ref.read(deviceLanguageProvider));
 
   void choose(String code) => state = resolveLocale(userChoice: code);
 }
