@@ -15,7 +15,7 @@
 **سابقهٔ مبنای اولیهٔ این گزارش (2026-12-19، قبل از P-30):** PR #20 `c445d74`، PR #22 `3ae5149`، ۲۰ تست + ۱ skip، Flutter 3.38.5 (SHA SDK `f6ff1529fd6d8af5f706051d9251ac9231c83407`) / Dart 3.10.4. pubspec: `sdk ^3.9.0`، `flutter_riverpod ^3.0.0`، `intl: any`، `flutter_lints ^6.0.0`، بدون lock؛ از آن زمان فقط `flutter_secure_storage: 11.2.0` (pin دقیق) اضافه شد.
 
 ## ۱. محدودیت روش و کیفیت منابع (صادقانه)
-- محیط عامل به `pub.dev` و `storage.googleapis.com` دسترسی مستقیم ندارد؛ اطلاعات بسته‌ها از طریق ابزار خواندن صفحه (WebFetch) از **نسخهٔ ذخیره‌شدهٔ (cache) صفحات pub.dev/GitHub** گرفته شد و تاریخ بازیابی هر صفحه 2026-10 تا 2026-12 است. چند صفحه کوتاه‌شده بود. پیش از تصمیم نهایی باید **مالک یا CI** نسخه/مجوز/تاریخ را روی منبع زنده تأیید کند.
+- محیط عامل به `pub.dev` و `storage.googleapis.com` دسترسی مستقیم ندارد؛ اطلاعات بسته‌ها از طریق ابزار خواندن صفحه (WebFetch) از **نسخهٔ ذخیره‌شدهٔ (cache) صفحات pub.dev/GitHub** گرفته شد و تاریخ بازیابی هر صفحه 2026-10 تا 2026-12 است. چند صفحه کوتاه‌شده بود. پیش از تصمیم نهایی باید **مالک یا CI** نسخه/مجوز/تاریخ را روی منبع زنده تأیید کند؛ جداسازی شواهد زنده/cache در §۵ آمده است (ادعای سازگاری/مجوز P-30 به منابع §۵‑الف وصل است).
 - هیچ بسته‌ای نصب یا در `pubspec` اضافه نشد و هیچ API بسته‌ها اجرا نشد؛ ادعاهای رفتاری زیر از README/changelog رسمی بسته‌هاست، نه از آزمایش.
 - جزئیات پشتیبان‌گیری iOS، ماندگاری پس از نصب مجدد و رفتار دقیق نسخهٔ 11 در README نیامده («بیان نشده») و باید در طراحی تست دستگاه بررسی شود.
 
@@ -30,7 +30,7 @@
 | مجوز | BSD-3-Clause (صفحهٔ license در pub.dev) | MIT | مالکیت خودی |
 | محدودیت SDK | Dart ≥3.8.0 <4، Flutter ≥3.19.0 (سازگار با Dart 3.10.4 فعلی CI) | Dart ≥3.2.0، Flutter ≥2.8.0 | — |
 | iOS | Keychain؛ accessibility: `unlocked` (پیش‌فرض)، `first_unlock`، `first_unlock_this_device` | بله، با تمرکز بر احراز بیومتریک | قابل‌پیاده‌سازی |
-| Android | Keystore: کلید پوشش‌دهنده RSA-OAEP(SHA-256) + رمز AES-GCM؛ minSdk 23؛ `EncryptedSharedPreferences` «دیگر توصیه نمی‌شود» | Keystore با الزام بیومتریک (اجباری‌شدن احراز تعاملی برای هر خواندن) | قابل‌پیاده‌سازی |
+| Android | Keystore: کلید پوشش‌دهنده RSA-OAEP(SHA-256) + رمز AES-GCM؛ **minSdk 24** (changelog رسمی 11.0.0؛ README هنوز 23 نشان می‌دهد)؛ `EncryptedSharedPreferences` «دیگر توصیه نمی‌شود» | Keystore با الزام بیومتریک (اجباری‌شدن احراز تعاملی برای هر خواندن) | قابل‌پیاده‌سازی |
 | مناسب refresh token بدون دخالت کاربر | **بله** | **خیر/نامناسب** (هر دسترسی ممکن است prompt بیومتریک بخواهد؛ بازیابی نشست در پس‌زمینه شکسته می‌شود) | بله |
 | تست‌پذیری | interface تعویض‌پذیر (`TokenStore`)؛ بسته mock دارد (mocktail در dev-deps) | مشابه | کامل ولی هزینهٔ زیاد |
 | نگهداری/وضعیت | فعال (چند انتشار در 2026-09)؛ مخزن غیرآرشیو؛ 13 issue و 16 PR باز (نمونهٔ cache) | آخرین پایدار 2024؛ فقط dev-release جدید | بار نگهداری روی ما |
@@ -38,7 +38,7 @@
 
 ### وضعیت: **Approved مشروط (2026-12-19)** — گزینهٔ A انتخاب و در کد پیاده شد؛ پیاده‌سازی ناقص (پروژهٔ native، تست دستگاه، lock)
 متن پیشنهاد اولیه (برای سابقه):
-`flutter_secure_storage` با لایهٔ `TokenStore` فعلی به‌عنوان تنها نقطهٔ ورود؛ پیکربندی پیشنهادی: iOS `first_unlock_this_device` (بدون انتقال به دستگاه دیگر، دسترسی پس از اولین باز شدن قفل برای refresh در پس‌زمینه)، Android: `allowBackup=false` و exclude فایل‌های افزونه، `minSdk ≥ 23`.
+`flutter_secure_storage` با لایهٔ `TokenStore` فعلی به‌عنوان تنها نقطهٔ ورود؛ پیکربندی پیشنهادی: iOS `first_unlock_this_device` (بدون انتقال به دستگاه دیگر، دسترسی پس از اولین باز شدن قفل برای refresh در پس‌زمینه)، Android: `allowBackup=false` و exclude فایل‌های افزونه، `minSdk ≥ 24`.
 - **تأیید مالک:** داده شد (مشروط). **باقی‌مانده:** معیارهای (۳)، (۵)، (۶) زیر هنوز برآورده نشده‌اند؛ معیارهای (۱)، (۲)، (۴) با تست ایستا/fake در CI پوشش داده شدند.
 - **معیار پذیرش (قابل آزمون):** (۱) هیچ نوشتن توکن در SharedPreferences/فایل/لاگ (تست ایستا + grep در CI)؛ (۲) تست واحد `TokenStore` با fake؛ (۳) تست دستگاه/emulator: ذخیره→kill→خواندن موفق؛ (۴) `clear()` پس از خروج و ۴۰۱ قطعی refresh؛ (۵) رفتار پس از backup/restore و reinstall مستند و آزمون‌شده؛ (۶) `pubspec.lock` پین‌شده.
 - **ریسک اگر تأیید نشود:** ورود production ممکن نیست؛ توکن فقط در حافظه (کاربر با هر بستن اپ خارج می‌شود).
@@ -79,15 +79,20 @@
 | 6 | **`PATCH /me` locale** | فراخوانی نمی‌شود | عدم همگامی با سرور | اتصال بعد از ورود؛ بدون retry خودکار؛ پیام از `error.code` | قابل‌انجام بدون تأیید (قرارداد موجود) | تست با transport ساختگی: ارسال یک‌بار، خطا ⇒ بدون crash |
 | 7 | **PERF-27 روی دستگاه واقعی/شبکهٔ کند** | اجرا نشده | ادعای عملکرد بدون اندازه‌گیری | `flutter run --profile` روی دستگاه مرجع؛ cold-start + jank با DevTools؛ شبیه‌سازی شبکهٔ کند؛ ۳ اجرا، میانه | نیازمند دستگاه/مالک؛ هدف عددی با مالک | گزارش اعداد با نسخهٔ دستگاه/Flutter؛ بدون هدف عددی تا تصمیم مالک |
 | 8 | **پوشش تست** | ۲۰ تست واحد/ویجت | بدون تست TLS، ورود واقعی، refresh روی ۴۰۱ سراسری، profile save، ۴۰۳ `account_restricted` | افزودن تست‌ها؛ گزارش coverage (`flutter test --coverage`) | قابل‌انجام بدون تأیید | coverage گزارش‌شده؛ مسیرهای بالا پوشش داده شود |
-| 9 | **P-30 / P-31** | تأییدنشده | بخش ۲ و ۳ | بخش ۲ و ۳ | مالک | بخش ۲ و ۳ |
+| 9 | **P-30 / P-31** | **P-30: Approved مشروط، پیاده‌سازی ناقص** (کد در PR #20؛ native/تست دستگاه/lock باقی)؛ **P-31: باز و تأییدنشده** (دو گزینه؛ توصیهٔ فعلی `dart:io`) | بخش ۲ و ۳ | بخش ۲ و ۳ | P-30: فقط شروط باقی‌مانده؛ P-31: مالک | بخش ۲ و ۳ |
 | 10 | OQ-CAL / OQ-BRAND / OQ-SMS | باز | — | — | مالک | خارج از دامنه تا تعیین تکلیف |
 
-## ۵. فهرست منابع (برای راستی‌آزمایی توسط مالک/CI)
-- pub.dev/packages/flutter_secure_storage — 11.2.0 (2026-09-16)؛ license: BSD-3-Clause؛ README (Android Keystore RSA-OAEP + AES-GCM، minSdk 23، backup caveat، iOS accessibility)
-- github.com/mogol/flutter_secure_storage — BSD-3-Clause؛ غیرآرشیو (نمونهٔ cache 2026-12-01)
-- pub.dev/packages/biometric_storage — 5.0.1 (2024-02-03)؛ MIT؛ 6.0.0-dev.\* پیش‌انتشار
-- pub.dev/packages/dio — 5.11.1 (2026-09-04)؛ MIT؛ README (CancelToken، timeouts، `IOHttpClientAdapter`/`validateCertificate`، interceptors)
-- pub.dev/packages/http — 1.7.0؛ BSD-3-Clause؛ changelog: لغو درخواست از 1.5.0
+## ۵. فهرست منابع — جداسازی شواهد زنده از cache
+**الف) منابع رسمی که در لحظهٔ بازبینی بدون علامت «stored copy» خوانده شدند (شواهد live‌تر؛ مبنای ادعاهای نسخه/SDK/مجوز):**
+- pub.dev API نسخهٔ `flutter_secure_storage 11.2.0`: انتشار 2026-09-16؛ Dart `>=3.8.0 <4.0.0`؛ Flutter `>=3.19.0`؛ بدون retracted/discontinued/advisory.
+- pub.dev changelog `flutter_secure_storage`: 11.0.0 (2026-08-06) ⇒ `minSdk 24`، `compileSdk 37`، رفع `encryptedSharedPreferences`/`sharedPreferencesName`؛ 11.1.0 ⇒ `checkUpgradeStatus()`؛ 11.2.0 ⇒ `requireBiometricsPerOperation`.
+- pub.dev license page (`flutter_secure_storage`): BSD-3-Clause («Copyright 2017 German Saprykin»).
+- شواهد CI زنده: `flutter pub get` در CI نسخهٔ 11.2.0 و تراگذری‌ها را resolve کرد؛ `analyze` و ۳۱ تست موفق (Runهای PR #22).
+
+**ب) منابع cache‌شده/نیازمند راستی‌آزمایی مجدد (با `retrieved_at` قدیمی‌تر؛ فقط مبنای کمکی):**
+- README صفحهٔ بسته (retrieved 2026-10-27): رمزنگاری Android، backup caveat، accessibility iOS؛ **بخش minSdk آن (23) قدیمی است** و با changelog تعارض دارد.
+- github.com/mogol/flutter_secure_storage (retrieved 2026-12-01): BSD-3-Clause؛ غیرآرشیو؛ تعداد issue/PR.
+- صفحات `biometric_storage`، `dio`، `http` و licenseها (retrieved 2026-10 تا 2026-12): نسخه‌ها/مجوزها (`biometric_storage` 5.0.1 MIT؛ `dio` 5.11.1 MIT؛ `http` 1.7.0 BSD-3-Clause)؛ تاریخ `http 1.7.0` با `advisoriesUpdated` ناهم‌خوان بود ⇒ قبل از تصمیم P-31 زنده راستی‌آزمایی شود.
 - SECURITY.md §8 و `docs/DECISIONS.md` (P-30، P-31، P-32) در همین مخزن.
 
 ## ۶. روش امن تولید و commit کردن `pubspec.lock` (بدون تغییر workflow P-32)
