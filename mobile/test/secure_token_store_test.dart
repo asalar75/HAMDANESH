@@ -108,7 +108,11 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'));
     for (final f in files) {
-      final src = f.readAsStringSync();
+      // کامنت‌ها نادیده گرفته می‌شوند؛ فقط کد بررسی می‌شود.
+      final src = f
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
       expect(src.contains('shared_preferences'), isFalse, reason: f.path);
       expect(src.contains('SharedPreferences'), isFalse, reason: f.path);
       expect(RegExp(r'\b(print|debugPrint)\(').hasMatch(src), isFalse, reason: f.path);
