@@ -2,7 +2,9 @@
 
 قالب بر پایهٔ [Keep a Changelog](https://keepachangelog.com/) است. تاریخ‌ها به‌صورت UTC/میلادی ثبت می‌شوند.
 
-## [Unreleased] — M2.7 (پیش‌نویس)
+## [Unreleased]
+- P-30: hardened secure-token cleanup so access/refresh deletions are attempted independently; native cleanup failure is surfaced without leaking platform errors, and startup fails closed if cleanup cannot be confirmed. Added tests for both deletion-failure paths and startup fail-closed behavior.
+- Flutter CI (PR #22) now validates the latest P-30 code: Flutter 3.38.5 / Dart 3.10.4, analyze clean, 33 tests passed and one golden test skipped. — M2.7 (پیش‌نویس)
 - افزودن اسکلت `mobile/` (Flutter، Riverpod، fa/en ARB، OTP ساختگی، `/me`) با CI اختصاصی Flutter (P-32): analyze بدون مشکل، ۳۱ تست موفق + ۱ golden skip.
 - P-30 (Approved مشروط): `SecureTokenStore` روی `flutter_secure_storage 11.2.0` (pin دقیق) پشت `TokenStore`؛ **پروژهٔ native، تست دستگاه و `pubspec.lock` هنوز نیست ⇒ production مسدود**. P-31 باز. جزئیات: `docs/reports/PHASE-02-M2.7-REPORT.md`.
 

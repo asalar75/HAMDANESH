@@ -1,6 +1,6 @@
 # گزارش M2.7 — اسکلت Flutter (Draft؛ P-30 در کد پیاده‌شده، پذیرش production مسدود)
 
-> **خلاصهٔ وضعیت (2026-12-20):** P-32 (CI موبایل) **Approved** و P-30 (`flutter_secure_storage` 11.2.0) **Approved مشروط** و در کد پیاده شده است (§۳‑ب)؛ CI کامل (analyze + ۳۱ تست + ۱ golden skip) روی PR #22 سبز است. **ولی** پذیرش نهایی و ورود production مسدود است: پروژهٔ native (`mobile/android`, `mobile/ios`) وجود ندارد، هیچ تست Android/iOS اجرا نشده و `pubspec.lock` کامیت نشده. P-31 **باز و تأییدنشده** است. شواهد CI در §۳/§۳‑ب و کارهای باز در §۴. هیچ PR بدون تأیید نهایی مالک ادغام نمی‌شود.
+> **خلاصهٔ وضعیت (2026-12-20):** P-32 (CI موبایل) **Approved** و P-30 (`flutter_secure_storage` 11.2.0) **Approved مشروط** و در کد پیاده شده است (§۳‑ب)؛ CI کامل (analyze + ۳۳ تست موفق + ۱ golden skip) روی HEAD فعلی شاخهٔ CI در PR #22 سبز است. **ولی** پذیرش نهایی و ورود production مسدود است: پروژهٔ native (`mobile/android`, `mobile/ios`) وجود ندارد، هیچ تست Android/iOS اجرا نشده و `pubspec.lock` کامیت نشده. P-31 **باز و تأییدنشده** است. شواهد CI در §۳/§۳‑ب و کارهای باز در §۴. هیچ PR بدون تأیید نهایی مالک ادغام نمی‌شود.
 
 ## ۱. دامنهٔ نوشته‌شده
 - `mobile/` طبق P-12: `lib/{app,core,features,l10n}`؛ Riverpod 3.x بدون codegen (P-01)؛ fa پیش‌فرض + en با ARB/`gen_l10n` (P-16)؛ RTL خودکار با Locale؛ تم موقت.
@@ -26,12 +26,12 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 ## ۳. شواهد CI (واقعی)
 **مرزبندی:** workflow Flutter (P-32) در PR #22 است و شاخهٔ آن (`ci/flutter-m2.7`) روی base = شاخهٔ PR #20 ساخته شده؛ بنابراین Runهای Flutter **مستقیماً متعلق به SHA شاخهٔ PR #20 نیستند**؛ آن‌ها همان کد `mobile/` را اجرا می‌کنند (ادغام شاخهٔ M2.7 در شاخهٔ CI). روی شاخهٔ PR #20 فقط CI عمومی (Backend) اجرا می‌شود.
 
-**آخرین شواهد (قبل از commit این اصلاح):**
-- PR #22: HEAD `767d9e1e69081758e9db26e7c4031efaa5ea250a`؛ base آن HEAD وقت PR #20 = `f3c5e284a70bc0de1f0c514db84962ee0c37593a`.
-- Flutter push Run `50479618485` ✅؛ Flutter pull_request Run `50479621676` ✅؛ Backend pull_request Run `50479621742` ✅ (۵/۵).
-- PR #20 (`f3c5e28`): CI عمومی push `50479615043` ✅ و pull_request `50479620251` ✅.
-- Flutter 3.38.5 / Dart 3.10.4؛ `pub get`، `gen-l10n`، `analyze` («No issues found!») و `test` (۲۰ موفق، ۱ skip = golden) موفق؛ کد `mobile/lib|test` از `df72a6c` تاکنون تغییری نکرده و commitهای بعدی فقط مستندات‌اند.
-- Runهای commit همین اصلاح مستندات در کامنت PR #20/#22 و Issue #18 ثبت می‌شوند (گزارش نمی‌تواند SHA خودش را شامل شود).
+**آخرین شواهد موفق (HEADهای دقیق، 2026-12-20):**
+- PR #20 HEAD `a0039c48c4c596e5fb8fbbe17373ab339645b064`: CI عمومی push Run `50542051744` ✅ و pull_request Run `50542050592` ✅؛ هر دو ۵/۵ job.
+- PR #22 HEAD `539b6000b8c64261033257ab09432484e47d7057` (merge commit شامل آخرین کد/تست‌های P-30 از PR #20؛ workflow حفظ شده): Flutter push Run `50542116763` ✅ و pull_request Run `50542120677` ✅؛ هر دو ۱/۱. Backend pull_request Run `50542120621` در زمان نگارش در حال اجرا بود.
+- Flutter 3.38.5 / Dart 3.10.4؛ `pub get`، `gen-l10n`، `analyze` («No issues found!») و `test` («+33 ~1: All tests passed!») موفق. Golden test تنها skip است.
+- **مرزبندی حفظ شده:** Flutter CI در PR #22 اجرا می‌شود، نه مستقیماً روی SHA شاخهٔ PR #20؛ PR #22 base دقیقاً HEAD فعلی PR #20 است و compare نشان می‌دهد صفر commit عقب است.
+- CI جدید PR #20 روی SHA همین سند پس از commit دوباره اجرا می‌شود؛ شواهد نهایی آن در کامنت بعدی ثبت می‌شود.
 
 **سابقه (فقط تاریخی، نه شاهد فعلی):** `df72a6c0302b2a52d3df454a583586c9e6e2a216` با Runهای Flutter `50469121367`/`50469127675` و Backend `50469127699`. تلاش‌های قبلی: `d3835db` → `pub get` شکست (SDK بدون tag)؛ `b3a2d0d` → analyze با ۱۷ مورد؛ `4c07567` → analyze سبز و ۲ تست شکست (زبان دستگاه CI انگلیسی؛ فرض تست اشتباه) ؛ `5d8f82a` → موفق (`50468807767`/`50468813664`).
 
@@ -42,9 +42,9 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 - شواهد زندهٔ CI: `flutter pub get` نسخهٔ `11.2.0` و وابستگی‌های تراگذری را resolve کرد (`flutter_secure_storage_darwin 0.4.3`، `_linux 3.0.3`، `_platform_interface 2.1.1`، `_web 2.1.1`، `_windows 4.2.2`)؛ `flutter analyze`: بدون مشکل. وابستگی‌های تراگذری بخشی از همان بستهٔ مصوب‌اند؛ بستهٔ مستقل دیگری اضافه نشد.
 - در `pubspec.yaml` نسخهٔ **دقیق** `11.2.0` (بدون `^`) آمد؛ `pubspec.lock` هنوز کامیت نشده (ر.ک. §۴).
 
-**پیاده‌سازی:** `SecureKeyValue` (مرز باریک) + `PluginSecureKeyValue` (iOS: `first_unlock_this_device`)؛ `SecureTokenStore` با همان `TokenStore` (cache حافظه‌ای بعد از نوشتن موفق؛ خطای خواندن/جفت ناقص/نوشتن ناموفق ⇒ نشست پاک)؛ `main.dart` آن را تزریق می‌کند؛ `InMemoryTokenStore` فقط تست. **Trade-off iOS:** `first_unlock_this_device` امکان refresh پس‌زمینه پس از اولین باز شدن قفل را می‌دهد و به دستگاه دیگر منتقل نمی‌شود؛ `unlocked` (پیش‌فرض افزونه) امن‌تر ولی refresh پس‌زمینه با قفل صفحه شکست می‌خورد.
+**پیاده‌سازی:** `SecureKeyValue` (مرز باریک) + `PluginSecureKeyValue` (iOS: `first_unlock_this_device`)؛ `SecureTokenStore` با همان `TokenStore` (cache حافظه‌ای بعد از نوشتن موفق؛ خطای خواندن/جفت ناقص/نوشتن ناموفق ⇒ نشست نامعتبر و پاک‌سازی هر دو کلید؛ حذف‌ها مستقل و best-effort هستند و اگر پاک‌سازی native ناموفق باشد startup/clear با خطای عمومی fail-closed متوقف می‌شود)؛ `main.dart` آن را تزریق می‌کند؛ `InMemoryTokenStore` فقط تست. **Trade-off iOS:** `first_unlock_this_device` امکان refresh پس‌زمینه پس از اولین باز شدن قفل را می‌دهد و به دستگاه دیگر منتقل نمی‌شود؛ `unlocked` (پیش‌فرض افزونه) امن‌تر ولی refresh پس‌زمینه با قفل صفحه شکست می‌خورد.
 
-**تست‌ها (واحد، با fake؛ بدون ابزار تست جدید):** ذخیره→restart→بازیابی، clear (logout)، clear با شکست حذف native، rotation، شکست نوشتن، خطای خواندن (کلید Keystore باطل)، جفت ناقص، `toString` بدون مقدار، تست ایستا (نبود SharedPreferences/فایل/print در `lib`)، و در `api_client_test`: رد قطعی refresh ⇒ پاک‌سازی؛ خطای شبکهٔ refresh ⇒ حفظ توکن.
+**تست‌ها (واحد، با fake؛ بدون ابزار تست جدید):** ذخیره→restart→بازیابی، clear (logout)، clear با شکست حذف access و با شکست حذف refresh (هر دو حذف مستقل تلاش می‌شوند)، startup fail-closed در صورت شکست پاک‌سازی، rotation، شکست نوشتن، خطای خواندن (کلید Keystore باطل)، جفت ناقص، `toString` بدون مقدار، تست ایستا (نبود SharedPreferences/فایل/print در `lib`)، و در `api_client_test`: رد قطعی refresh ⇒ پاک‌سازی؛ خطای شبکهٔ refresh ⇒ حفظ توکن.
 
 **نتیجهٔ CI (SHA `512105544b9ebfef92402cd1ecd46f3e8eb85cbd`، شاخهٔ PR #22):** flutter-ci push `50534482574` ✅، flutter-ci pull_request `50534487379` ✅، ci pull_request `50534487447` ✅؛ `analyze` بدون مشکل؛ `test`: «+31 ~1: All tests passed!». (اجرای اول `3233a38` روی تست ایستای من شکست خورد چون کامنت‌ها را هم اسکن می‌کرد؛ اصلاح شد.)
 
