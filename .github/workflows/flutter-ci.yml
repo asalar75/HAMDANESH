@@ -35,6 +35,7 @@ jobs:
           repository: flutter/flutter
           ref: f6ff1529fd6d8af5f706051d9251ac9231c83407 # Flutter 3.38.5
           path: .flutter-sdk
+          fetch-depth: 0 # Flutter derives its SDK version from Git tags/history
           persist-credentials: false
 
       - name: Add Flutter SDK to PATH
