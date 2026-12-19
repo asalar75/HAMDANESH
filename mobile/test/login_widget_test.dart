@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hamdanesh/app/app.dart';
 import 'package:hamdanesh/app/providers.dart';
 import 'package:hamdanesh/core/auth/token_store.dart';
+import 'package:hamdanesh/core/locale/locale_controller.dart';
 import 'package:hamdanesh/core/network/api_client.dart';
 import 'package:hamdanesh/core/network/api_exception.dart';
 import 'package:hamdanesh/features/auth/data/auth_repository.dart';
@@ -23,7 +24,8 @@ class _FakeApi implements ApiClient {
   Future<Json> patch(String path, Json body, {CancelToken? cancel}) => throw UnimplementedError();
 }
 
-Widget app() => ProviderScope(overrides: [
+Widget app({String device = 'fa'}) => ProviderScope(overrides: [
+      deviceLanguageProvider.overrideWithValue(device),
       tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),
       apiClientProvider.overrideWithValue(_FakeApi()),
       authRepositoryProvider
@@ -59,6 +61,8 @@ void main() {
     expect(find.text('کد واردشده نادرست است.'), findsOneWidget);
   });
 
+  _deviceEnTest();
+
   testWidgets('switching to en flips to LTR', (t) async {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
@@ -66,5 +70,14 @@ void main() {
     await t.pumpAndSettle();
     expect(Directionality.of(t.element(find.byType(Scaffold))), TextDirection.ltr);
     expect(find.text('Sign in with mobile'), findsOneWidget);
+  });
+}
+
+// P-16: بدون انتخاب کاربر، زبان دستگاه مؤثر است (en ⇒ LTR).
+void _deviceEnTest() {
+  testWidgets('device language en without user choice => LTR', (t) async {
+    await t.pumpWidget(app(device: 'en'));
+    await t.pumpAndSettle();
+    expect(Directionality.of(t.element(find.byType(Scaffold))), TextDirection.ltr);
   });
 }
