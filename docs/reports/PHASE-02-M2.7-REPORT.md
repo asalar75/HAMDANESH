@@ -35,12 +35,30 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 
 **سابقه (فقط تاریخی، نه شاهد فعلی):** `df72a6c0302b2a52d3df454a583586c9e6e2a216` با Runهای Flutter `50469121367`/`50469127675` و Backend `50469127699`. تلاش‌های قبلی: `d3835db` → `pub get` شکست (SDK بدون tag)؛ `b3a2d0d` → analyze با ۱۷ مورد؛ `4c07567` → analyze سبز و ۲ تست شکست (زبان دستگاه CI انگلیسی؛ فرض تست اشتباه) ؛ `5d8f82a` → موفق (`50468807767`/`50468813664`).
 
+## ۳‑ب. P-30 — ذخیرهٔ امن توکن (Approved مشروط، 2026-12-19)
+**راستی‌آزمایی نسخه/سازگاری/مجوز:**
+- pub.dev (API نسخه، بدون علامت stored-copy): `flutter_secure_storage` **11.2.0** (انتشار 2026-09-16)؛ SDK `>=3.8.0 <4.0.0`، Flutter `>=3.19.0` ⇒ سازگار با Flutter 3.38.5 / Dart 3.10.4؛ بدون برچسب retracted/discontinued/advisory؛ مجوز **BSD-3-Clause**؛ README: Android Keystore (RSA‑OAEP + AES‑GCM)، minSdk 23، backup caveat، iOS accessibility.
+- شواهد زندهٔ CI: `flutter pub get` نسخهٔ `11.2.0` و وابستگی‌های تراگذری را resolve کرد (`flutter_secure_storage_darwin 0.4.3`، `_linux 3.0.3`، `_platform_interface 2.1.1`، `_web 2.1.1`، `_windows 4.2.2`)؛ `flutter analyze`: بدون مشکل. وابستگی‌های تراگذری بخشی از همان بستهٔ مصوب‌اند؛ بستهٔ مستقل دیگری اضافه نشد.
+- در `pubspec.yaml` نسخهٔ **دقیق** `11.2.0` (بدون `^`) آمد؛ `pubspec.lock` هنوز کامیت نشده (ر.ک. §۴).
+
+**پیاده‌سازی:** `SecureKeyValue` (مرز باریک) + `PluginSecureKeyValue` (iOS: `first_unlock_this_device`)؛ `SecureTokenStore` با همان `TokenStore` (cache حافظه‌ای بعد از نوشتن موفق؛ خطای خواندن/جفت ناقص/نوشتن ناموفق ⇒ نشست پاک)؛ `main.dart` آن را تزریق می‌کند؛ `InMemoryTokenStore` فقط تست. **Trade-off iOS:** `first_unlock_this_device` امکان refresh پس‌زمینه پس از اولین باز شدن قفل را می‌دهد و به دستگاه دیگر منتقل نمی‌شود؛ `unlocked` (پیش‌فرض افزونه) امن‌تر ولی refresh پس‌زمینه با قفل صفحه شکست می‌خورد.
+
+**تست‌ها (واحد، با fake؛ بدون ابزار تست جدید):** ذخیره→restart→بازیابی، clear (logout)، clear با شکست حذف native، rotation، شکست نوشتن، خطای خواندن (کلید Keystore باطل)، جفت ناقص، `toString` بدون مقدار، تست ایستا (نبود SharedPreferences/فایل/print در `lib`)، و در `api_client_test`: رد قطعی refresh ⇒ پاک‌سازی؛ خطای شبکهٔ refresh ⇒ حفظ توکن.
+
+**نتیجهٔ CI (SHA `512105544b9ebfef92402cd1ecd46f3e8eb85cbd`، شاخهٔ PR #22):** flutter-ci push `50534482574` ✅، flutter-ci pull_request `50534487379` ✅، ci pull_request `50534487447` ✅؛ `analyze` بدون مشکل؛ `test`: «+31 ~1: All tests passed!». (اجرای اول `3233a38` روی تست ایستای من شکست خورد چون کامنت‌ها را هم اسکن می‌کرد؛ اصلاح شد.)
+
+**محدودیت‌های صریح (ادعای production-ready نمی‌شود):**
+- پروژهٔ native (`mobile/android`، `mobile/ios`) **در مخزن وجود ندارد**؛ بنابراین `allowBackup=false`، exclude داده‌های رمزشده، `minSdk 23`، و الزامات Keychain/entitlement **اعمال و آزمایش نشده**. ساخت پروژهٔ native (`flutter create`) تغییر بزرگ و جدا است و نیازمند تصمیم مالک.
+- هیچ تست روی Android/iOS (emulator/دستگاه) اجرا نشده: kill/restart واقعی، backup/restore، reinstall، قفل دستگاه و `first_unlock_this_device` فقط با fake شبیه‌سازی شده‌اند؛ ماندگاری پس از reinstall در README افزونه «بیان نشده» است.
+- `PluginSecureKeyValue` در CI فقط کامپایل/analyze می‌شود؛ فراخوانی native اجرا نشده است.
+- تا اجرای تست دستگاه + پروژهٔ native، ورود production مسدود می‌ماند.
+
 ## ۴. کارهای باز / موانع تکمیل (حذف یا تأیید ضمنی نشده)
 1. `pubspec.lock` کامیت نشده (resolve در CI انجام می‌شود ولی lock پین نشده).
 2. `intl: any` (مطابق الگوی `flutter_localizations`)؛ پین/تأیید نسخه باز است.
 3. وضعیت تأیید `flutter_lints ^6.0.0` (و `flutter_riverpod ^3.0.0` فراتر از P-01) باز است.
 4. golden baseline تولید نشده؛ تست golden skip است (`--update-goldens --dart-define=RUN_GOLDEN=true` و کامیت baseline لازم است).
-5. **P-30:** ذخیرهٔ امن توکن (Keychain/Keystore) تأییدنشده؛ `InMemoryTokenStore` پایدار/امن نیست و ورود واقعی/ادعای production-ready تا حل آن مسدود است. توکن در log/UI نمی‌آید.
+5. **P-30:** Approved مشروط و پیاده‌شده در کد (§۳‑ب)؛ مانع production باقی است: نبود پروژهٔ native و تست دستگاه Android/iOS؛ backup/minSdk اعمال نشده.
 6. **P-31:** `dio` تأییدنشده؛ HTTP فعلی `dart:io` است.
 7. **locale:** انتخاب کاربر فقط در حافظه است (ماندگاری نیازمند ذخیره‌ساز تأییدنشده)؛ `PATCH /me` برای `locale` فراخوانی نمی‌شود.
 8. **PERF-27:** اندازه‌گیری روی دستگاه واقعی انجام نشده؛ تست integration/دستگاه نیست.
