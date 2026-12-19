@@ -1,18 +1,18 @@
-# گزارش تصمیم‌محور M2.7 — P-30، P-31 و موانع باقی‌مانده
+# گزارش تصمیم‌محور M2.7 — P-30 (Approved مشروط)، P-31 (باز) و موانع باقی‌مانده
 
-> **نوع سند:** فقط مستندات و پیشنهاد. هیچ کد، dependency، lockfile، workflow، secret یا سرویس خارجی تغییر نکرده است. هیچ‌یک از پیشنهادهای این سند تأیید نشده است؛ انتخاب نهایی P-30/P-31 با مالک است و تا آن زمان اجرای تغییرات وابسته متوقف می‌ماند. OQ-CAL، OQ-BRAND و OQ-SMS باز هستند. M2.8 و Phase 03 شروع نشده‌اند.
+> **نوع سند:** فقط مستندات و پیشنهاد. **به‌روزرسانی 2026-12-20:** مالک **P-30 را مشروط تأیید کرد** (`flutter_secure_storage 11.2.0`؛ Issue #18، کامنت `7869869420`) و کد آن در PR #20 پیاده شد؛ وضعیت: **Approved مشروط / پیاده‌سازی ناقص** (§۲). **P-31 باز و تأییدنشده** است. این سند هیچ کد/dependency/lockfile/workflow تغییر نمی‌دهد. OQ-CAL، OQ-BRAND و OQ-SMS باز؛ M2.8 و Phase 03 شروع نشده.
 
-## ۰. SHA مبنا (2026-12-19)
+## ۰. SHA مبنا
+**وضعیت فعلی (2026-12-20، پس از P-30):**
 | مورد | مقدار |
 |---|---|
 | `main` | `c3607694a086beb3556aead8abf31a2492b541c2` |
-| PR #20 (Draft) | `c445d745101772fd6729b89697a6582a8a1b6309`؛ CI عمومی: push `50494168481`، pull_request `50494172515` ✅ |
-| PR #22 (Draft؛ base = شاخهٔ PR #20) | `3ae5149c3eb4f54e8a8813fd5f7a79ad70d1b932`؛ Flutter push `50494177383`، pull_request `50494180448` ✅؛ CI عمومی `50494180430` ✅ |
-| PR #21 (Draft) | `f979cae` (همگام‌سازی `NEXT.md`) |
+| PR #20 (Draft) | `ab8b9f5b66cd408665f864a5d1cc0afb42ab0cd3` در لحظهٔ بازبینی؛ ci push `50534718540`، pull_request `50534724686` ✅ (HEADهای بعدی در کامنت‌های PR) |
+| PR #22 (Draft؛ base = شاخهٔ PR #20) | `24a40e50b08eef3a21b7cdc77d93d5ef1b269b56`؛ Flutter push `50534726971`، pull_request `50534730927` ✅؛ CI عمومی `50534730923` ✅؛ analyze بدون مشکل؛ ۳۱ تست + ۱ golden skip |
+| PR #21 / #23 | Draft |
 | PR #4 | `9183669b75ffc10c6854e3e9e93fac5f25d6a0f5` — دست‌نخورده |
-| Flutter در CI | 3.38.5 (SHA SDK `f6ff1529fd6d8af5f706051d9251ac9231c83407`)، Dart 3.10.4 |
-| وضعیت تست‌ها | `analyze`: بدون مشکل؛ `test`: ۲۰ موفق + ۱ skip (golden). تفکیک: `api_client_test` ۱۵، `login_widget_test` ۴، `locale_test` ۱؛ `golden_login_test` skip |
-| pubspec (شاخهٔ M2.7) | `sdk: ^3.9.0`؛ `flutter_riverpod: ^3.0.0` (P-01)؛ `intl: any`؛ dev: `flutter_lints: ^6.0.0`؛ بدون `pubspec.lock` |
+
+**سابقهٔ مبنای اولیهٔ این گزارش (2026-12-19، قبل از P-30):** PR #20 `c445d74`، PR #22 `3ae5149`، ۲۰ تست + ۱ skip، Flutter 3.38.5 (SHA SDK `f6ff1529fd6d8af5f706051d9251ac9231c83407`) / Dart 3.10.4. pubspec: `sdk ^3.9.0`، `flutter_riverpod ^3.0.0`، `intl: any`، `flutter_lints ^6.0.0`، بدون lock؛ از آن زمان فقط `flutter_secure_storage: 11.2.0` (pin دقیق) اضافه شد.
 
 ## ۱. محدودیت روش و کیفیت منابع (صادقانه)
 - محیط عامل به `pub.dev` و `storage.googleapis.com` دسترسی مستقیم ندارد؛ اطلاعات بسته‌ها از طریق ابزار خواندن صفحه (WebFetch) از **نسخهٔ ذخیره‌شدهٔ (cache) صفحات pub.dev/GitHub** گرفته شد و تاریخ بازیابی هر صفحه 2026-10 تا 2026-12 است. چند صفحه کوتاه‌شده بود. پیش از تصمیم نهایی باید **مالک یا CI** نسخه/مجوز/تاریخ را روی منبع زنده تأیید کند.
@@ -36,9 +36,10 @@
 | نگهداری/وضعیت | فعال (چند انتشار در 2026-09)؛ مخزن غیرآرشیو؛ 13 issue و 16 PR باز (نمونهٔ cache) | آخرین پایدار 2024؛ فقط dev-release جدید | بار نگهداری روی ما |
 | ریسک‌های شناخته‌شده | Backup اندروید می‌تواند `InvalidKeyException: Failed to unwrap key` بسازد؛ نیازمند `allowBackup=false`/exclude؛ وب «تجربی»؛ مهاجرت اجباری v9→v10؛ ماندگاری پس از reinstall «بیان نشده» | وابستگی `ffi`/`win32`، پایدار قدیمی | ریسک رمزنگاری خودساخته؛ بالاترین ریسک امنیتی |
 
-### پیشنهاد (تأییدنشده): گزینهٔ A
+### وضعیت: **Approved مشروط (2026-12-19)** — گزینهٔ A انتخاب و در کد پیاده شد؛ پیاده‌سازی ناقص (پروژهٔ native، تست دستگاه، lock)
+متن پیشنهاد اولیه (برای سابقه):
 `flutter_secure_storage` با لایهٔ `TokenStore` فعلی به‌عنوان تنها نقطهٔ ورود؛ پیکربندی پیشنهادی: iOS `first_unlock_this_device` (بدون انتقال به دستگاه دیگر، دسترسی پس از اولین باز شدن قفل برای refresh در پس‌زمینه)، Android: `allowBackup=false` و exclude فایل‌های افزونه، `minSdk ≥ 23`.
-- **نیازمند تأیید مالک:** بله (بسته و نسخه).
+- **تأیید مالک:** داده شد (مشروط). **باقی‌مانده:** معیارهای (۳)، (۵)، (۶) زیر هنوز برآورده نشده‌اند؛ معیارهای (۱)، (۲)، (۴) با تست ایستا/fake در CI پوشش داده شدند.
 - **معیار پذیرش (قابل آزمون):** (۱) هیچ نوشتن توکن در SharedPreferences/فایل/لاگ (تست ایستا + grep در CI)؛ (۲) تست واحد `TokenStore` با fake؛ (۳) تست دستگاه/emulator: ذخیره→kill→خواندن موفق؛ (۴) `clear()` پس از خروج و ۴۰۱ قطعی refresh؛ (۵) رفتار پس از backup/restore و reinstall مستند و آزمون‌شده؛ (۶) `pubspec.lock` پین‌شده.
 - **ریسک اگر تأیید نشود:** ورود production ممکن نیست؛ توکن فقط در حافظه (کاربر با هر بستن اپ خارج می‌شود).
 
@@ -58,7 +59,10 @@
 | تست‌پذیری | `Transport` تزریقی (۱۵ تست فعلی) | `MockClient` داخلی | adapter سفارشی/mockito |
 | ریسک | هزینهٔ نگهداری HTTP خودی؛ پوشش ضعیف وب | اضافه‌شدن چند وابستگی؛ بازنویسی تست‌ها | سطح API بزرگ؛ وابستگی بیشتر؛ برخی رفتارها باید با تست‌های ما بازتولید شوند |
 
-### پیشنهاد (تأییدنشده): **ادامهٔ A (`dart:io`) در M2.7** و بازنگری در Phase بعد
+### وضعیت: **باز و تأییدنشده** — دو گزینهٔ باز؛ توصیهٔ فعلی **(الف) ادامهٔ `dart:io`**
+- **(الف) ادامهٔ `dart:io`** — توصیهٔ فعلی. **(ب) بستهٔ HTTP** (`http` ≥1.5 یا `dio`).
+- **تعارض ثبت‌شده در `DECISIONS.md`:** ردیف اولیهٔ P-31 `dio` را پیشنهاد می‌داد؛ این با توصیهٔ این گزارش تفاوت دارد؛ ردیف در PR #20 به «دو گزینهٔ باز + توصیهٔ فعلی (الف) و علت» بازنویسی شد؛ هیچ تغییر HTTP/بسته‌ای اعمال نشده و تبدیل به `dio`/بستهٔ دیگر بدون تصمیم مالک ممنوع است.
+متن توصیه:
 دلیل: نیازهای M2.7 (timeout، abort واقعی، refresh single-flight، dedupe GET، retry فقط‌-GET) **همین حالا پیاده و در CI تست‌شده** است؛ هدف‌های MVP موبایل (Android/iOS) هستند و وب هدف نیست؛ افزودن بسته بدون نیاز، سطح وابستگی/اثر زنجیرهٔ تأمین را بالا می‌برد. اگر مالک بخواهد، **B (`http` ≥1.5)** کم‌هزینه‌ترین مهاجرت است و **C** وقتی که interceptor/ابزار غنی‌تر لازم شد.
 - **نیازمند تأیید مالک:** فقط اگر بسته جایگزین شود؛ ادامهٔ `dart:io` تأیید جدید نمی‌خواهد.
 - **معیار پذیرش:** پس از هر انتخاب، همان ۱۵ تست `api_client_test` (dedupe با جداسازی نشست، لغو واقعی، timeout/outcomeUnknown، single-flight refresh، بدون retry برای POST) بدون تضعیف عبور کنند؛ تست TLS invalid-certificate اضافه شود.
@@ -85,3 +89,26 @@
 - pub.dev/packages/dio — 5.11.1 (2026-09-04)؛ MIT؛ README (CancelToken، timeouts، `IOHttpClientAdapter`/`validateCertificate`، interceptors)
 - pub.dev/packages/http — 1.7.0؛ BSD-3-Clause؛ changelog: لغو درخواست از 1.5.0
 - SECURITY.md §8 و `docs/DECISIONS.md` (P-30، P-31، P-32) در همین مخزن.
+
+## ۶. روش امن تولید و commit کردن `pubspec.lock` (بدون تغییر workflow P-32)
+**هیچ نسخه/constraint جدیدی انتخاب نمی‌شود**؛ lock فقط نتیجهٔ resolve همان `pubspec.yaml` فعلی است. مشکل: workflow تأییدشده فقط‌خواندنی است (بدون artifact/commit) و محیط عامل به pub.dev دسترسی ندارد.
+
+| روش | شرح | نیاز به تغییر/تأیید | ارزیابی |
+|---|---|---|---|
+| **۱ (توصیه‌شده)** | مالک/توسعه‌دهنده با **Flutter 3.38.5 / Dart 3.10.4** (همان SDK CI) در `mobile/` اجرا کند: `flutter pub get` سپس `git add mobile/pubspec.lock` و commit روی شاخهٔ PR #20 | بدون تغییر workflow؛ نیازمند اجرای دستی مالک | امن‌ترین؛ lock با هش‌های واقعی pub |
+| ۲ | یک workflow **جدا و یک‌بار مصرف** (`workflow_dispatch`) فقط برای چاپ/آپلود `pubspec.lock` | **workflow جدید و artifact** (P-32 هر دو را شامل نمی‌شود) ⇒ پیشنهاد جدا و تأیید مالک لازم | فقط پس از تأیید؛ من انجام نمی‌دهم |
+| ۳ | ساخت دستی lock از لاگ CI + هش‌های API | — | **رد می‌شود**؛ جعل‌پذیر و شکننده |
+
+**معیار پذیرش:** `mobile/pubspec.lock` کامیت‌شده؛ diff فقط شامل بسته‌های فعلی (از جمله `flutter_secure_storage 11.2.0` و تراگذری‌های ثبت‌شده در §P-30)؛ `flutter pub get --enforce-lockfile` و `analyze/test` در CI سبز؛ هیچ تغییر constraint.
+
+## ۷. طرح کمینهٔ scaffold بومی Android/iOS (فقط طرح؛ اجرا نشده؛ **نیازمند تأیید مالک**)
+**چرا لازم است:** شروط P-30 (backup/exclude/minSdk/Keychain) بدون `mobile/android` و `mobile/ios` قابل اعمال و آزمایش نیست.
+
+**روش پیشنهادی:** `flutter create --platforms=android,ios --project-name hamdanesh mobile` با Flutter 3.38.5 (فقط توسط مالک/CI تأییدشده؛ نه دستی). این کار `pubspec.yaml`/`lib` موجود را بازنویسی نمی‌کند ولی فایل‌های زیر را اضافه می‌کند (فهرست از ساختار استاندارد قالب Flutter؛ **نسخهٔ دقیق قالب باید پس از ایجاد بازبینی شود**):
+- Android: `mobile/android/` شامل `settings.gradle(.kts)`، `build.gradle(.kts)`، `gradle.properties`، `gradle/wrapper/*`، `app/build.gradle(.kts)`، `app/src/main/AndroidManifest.xml`، `app/src/main/kotlin/.../MainActivity.kt`، منابع (`res/`)، و debug/profile manifest.
+- iOS: `mobile/ios/` شامل `Runner.xcodeproj`، `Runner.xcworkspace`، `Runner/AppDelegate.swift`، `Runner/Info.plist`، `Assets.xcassets`، `Flutter/*.xcconfig`.
+- تغییرات کمینهٔ دستی پس از ایجاد: `AndroidManifest.xml` ⇒ `android:allowBackup="false"` + قواعد exclude داده‌های افزونه (نام دقیق فایل‌ها طبق README **زندهٔ** نسخهٔ 11.2.0 راستی‌آزمایی شود)؛ `minSdk` ≥ 23 (مقدار پیش‌فرض قالب بررسی شود)؛ iOS: بدون entitlement اضافه برای Keychain پیش‌فرض (macOS خارج از دامنه).
+
+**تصمیم‌های مالک لازم:** (۱) تأیید ایجاد scaffold؛ (۲) **applicationId / bundle identifier** (مرتبط با هویت/برند؛ OQ-BRAND باز است ⇒ مقدار موقت صریح یا انتظار)؛ (۳) نام نمایشی موقت اپ؛ (۴) هر نیاز امضا/signing (فعلاً خارج از دامنه).
+
+**آنچه این scaffold ثابت نمی‌کند:** CI فعلی build اندروید/iOS نمی‌کند؛ تست دستگاه (kill/restart، backup/restore، reinstall، قفل) هنوز نیاز به emulator/دستگاه و (احتمالاً) `integration_test` دارد؛ `integration_test` بستهٔ SDK ولی **وابستگی dev جدید** است و جدا نیازمند تأیید مالک است. **هیچ تست دستگاهی انجام یا ادعا نشده است.**
