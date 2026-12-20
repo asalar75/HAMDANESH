@@ -141,4 +141,4 @@ Phase 00 (ادغام‌شده): ۱۳ فایل مستند (README، CLAUDE، CHAN
 
 ## M2.7 native scaffold (PR #24، 2026-12-20، Draft)
 - شاخهٔ `hamdanesh-phase-02-m2.7-native`: پروژه‌های native واقعی (Flutter 3.38.5)، `pubspec.lock` اصیل، قواعد backup و CI native؛ جزئیات و شواهد در `docs/reports/PHASE-02-M2.7-REPORT.md` §۳‑پ.
-- هنوز باز: build iOS (ران‌نر macOS تأییدنشده)، تست دستگاه/emulator، P-31، `intl: any`، `flutter_lints`، golden baseline، ماندگاری locale، OQ-CAL/BRAND/SMS. هیچ merge بدون تأیید صریح مالک.
+- wiring افزونه‌های iOS با Swift Package Manager در Xcode project تولیدشده فعال و در CI با تست ایستا بررسی می‌شود؛ CI Android debug/release و ۴۱ تست موفق + ۱ golden skip مستند. هنوز باز: build iOS (ران‌نر macOS تأییدنشده)، تست دستگاه/emulator، P-31، `intl: any`، `flutter_lints`، golden baseline، ماندگاری locale، OQ-CAL/BRAND/SMS. هیچ merge بدون تأیید صریح مالک.

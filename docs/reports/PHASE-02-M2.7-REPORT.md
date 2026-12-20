@@ -96,3 +96,13 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 - **iOS و دستگاه:** build iOS، simulator/emulator و دستگاه فیزیکی **NOT RUN** (macOS runner/device approval unavailable). بنابراین Keychain/Keystore، backup/restore، reinstall و lifecycle واقعی هنوز runtime-verified نیستند.
 - **محدودیت‌های خارج از دامنهٔ این اصلاح:** P-31، `intl: any`، `flutter_lints ^6.0.0`، golden baseline، locale persistence و OQ-CAL/BRAND/SMS باز می‌مانند. این PR آن‌ها را ضمنی تأیید یا حل نمی‌کند.
 - **تصمیم merge:** هیچ merge انجام نشده؛ PR #24 همچنان Draft است و منتظر بازبینی/مجوز نهایی مالک می‌ماند.
+
+
+## تکمیل wiring افزونه‌های iOS با Swift Package Manager (2026-12-20)
+
+بازبینی کامل diff نشان داد پروژهٔ Xcode اولیه، با وجود native scaffold، فاقد reference به پکیج FlutterGeneratedPluginSwiftPackage بود؛ Flutter 3.38.5 در template خود این اتصال را پشت feature flag قرار می‌دهد و default خاموش است. این برای افزونهٔ Keychain یک نقص واقعی بود. اصلاح با خروجی **تولیدشدهٔ رسمی** انجام شد، نه نوشتن دستی:
+- روی SDK پین‌شده Flutter 3.38.5 / Dart 3.10.4، در workflow موقت فقط read-only، `flutter config --enable-swift-package-manager` و سپس `flutter create --platforms=ios --org ir.hamdanesh --project-name app .` در کپی موقت اجرا شد (Run `50580349683`). از PBX تولیدشده فقط اتصال‌های SPM (local package reference و product dependency) به project موجود منتقل شد؛ شناسهٔ تأییدشده و تنظیمات target حفظ شدند. این template از SPM استفاده می‌کند و Podfile ندارد؛ این با template رسمی همان SDK تطبیق داده شد.
+- workflow موقت exporter حذف شد؛ هیچ action/package/secret/service جدیدی باقی نماند.
+- workflow پایدار `.github/workflows/flutter-native-ci.yml` اکنون پیش از `flutter pub get --enforce-lockfile`، SPM را enable می‌کند. تست `native_config_test.dart` وجود `FlutterGeneratedPluginSwiftPackage`، `XCLocalSwiftPackageReference` و `XCSwiftPackageProductDependency` را بررسی می‌کند.
+- روی HEAD `afe428af436b42b8ce6cf1e953d925417a3340b5`: Flutter native push Run `50580534864` و pull_request Run `50580536087` هر دو success؛ analyze clean و تست `+41 ~1` (۴۱ موفق، golden skip مستند)؛ Android debug/release و aapt2 checks موفق. Backend push `50580534771` و pull_request `50580536195` هر دو success، ۵/۵ job.
+- iOS build و تست واقعی دستگاه همچنان NOT RUN؛ با این حال Xcode project اکنون مسیر plugin integration را به‌صورت ایستا و در Flutter CI پوشش می‌دهد. تست macOS واقعی همچنان قبل از production لازم است.
