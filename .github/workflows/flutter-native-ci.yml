@@ -49,6 +49,9 @@ jobs:
           flutter --version
           dart --version
 
+      - name: Enable the Flutter Swift Package Manager integration
+        run: flutter config --enable-swift-package-manager
+
       - name: Resolve dependencies against the committed lockfile
         working-directory: mobile
         run: flutter pub get --enforce-lockfile
