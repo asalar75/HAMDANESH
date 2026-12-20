@@ -46,6 +46,25 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Inspect installed flutter_secure_storage 11.2.0 docs and sources
+        working-directory: mobile
+        run: |
+          D=$(dart pub deps --json 2>/dev/null | python3 -c "import json,sys;print('')" ; true)
+          P="${PUB_CACHE:-$HOME/.pub-cache}/hosted/pub.dev"
+          ls "$P" | grep flutter_secure_storage
+          S="$P/flutter_secure_storage-11.2.0"
+          echo "=== README (backup/accessibility sections) ==="
+          grep -n -i -B2 -A25 "backup\|auto backup\|allowBackup\|data_extraction\|fullBackup" "$S/README.md" | head -150
+          echo "=== android sources: preference names ==="
+          grep -rn -i "sharedPreferences\|PREFERENCES\|getSharedPreferences\|FlutterSecureStorage\"" "$S/android/src" | head -40
+          echo "=== iOS accessibility doc ==="
+          D2="$P/flutter_secure_storage_darwin-0.4.3"
+          grep -rn -i -B3 -A3 "first_unlock\|unlocked" "$P"/flutter_secure_storage_platform_interface-2.1.1/lib "$S/lib" 2>/dev/null | head -80
+          ls "$P" | grep darwin
+          grep -rn -i "IPHONEOS_DEPLOYMENT_TARGET\|platform :ios\|s.platform\|ios," "$P"/flutter_secure_storage_darwin-*/ios/*.podspec "$P"/flutter_secure_storage_darwin-*/darwin/*.podspec 2>/dev/null | head
+          echo "=== flutter gradle defaults ==="
+          grep -rn "minSdkVersion\|compileSdkVersion\|ndkVersion" "${GITHUB_WORKSPACE}/.flutter-sdk/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt" | head
+
       - name: Generate native projects in a scratch copy
         run: |
           rm -rf "${RUNNER_TEMP}/gen" && mkdir -p "${RUNNER_TEMP}/gen"
