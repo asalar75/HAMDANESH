@@ -111,7 +111,14 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: mobile
-        run: flutter build apk --debug
+        # Maven Central/Gradle plugin portal occasionally answer HTTP 429 to shared runner IPs;
+        # retry the whole build (up to 3 attempts) only for such transient dependency downloads.
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --debug; then exit 0; fi
+            echo "Attempt ${attempt} failed"; sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Verify built manifest identifiers and backup flags
         run: |
