@@ -1,9 +1,10 @@
 name: hamdanesh
-description: همدانش — اپ موبایل (اسکلت M2.7). تأییدنشده تا اجرای flutter pub get/analyze/test.
+description: همدانش — اپ موبایل (اسکلت M2.7؛ native scaffold در حال بازبینی).
 publish_to: none
 version: 0.1.0+1
 
-# نسخه‌ها هنوز با منبع رسمی تأیید/پین نشده‌اند (pub.dev در sandbox مسدود بود)؛ pubspec.lock تولید نشده است.
+# lockfile اصیل با Flutter 3.38.5 تولید شده و CI آن را با --enforce-lockfile بررسی می‌کند.
+# intl:any و flutter_lints هنوز تصمیم/تأیید مستقل ندارند؛ در این PR تغییر داده نشده‌اند.
 environment:
   sdk: ^3.9.0
 
