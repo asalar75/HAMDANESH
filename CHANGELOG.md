@@ -3,7 +3,7 @@
 قالب بر پایهٔ [Keep a Changelog](https://keepachangelog.com/) است. تاریخ‌ها به‌صورت UTC/میلادی ثبت می‌شوند.
 
 ## [Unreleased]
-- M2.7 native (PR #24): genuine Flutter 3.38.5 `android/` + `ios/` projects (`ir.hamdanesh.app`, minSdk 24, compileSdk 37), Android backup/data-extraction rules excluding flutter_secure_storage prefs, iOS Keychain `first_unlock_this_device`, authentic `pubspec.lock`, `flutter-native-ci` (analyze, tests, Android debug build); iOS build and device tests NOT RUN.
+- M2.7 native (PR #24): genuine Flutter 3.38.5 `android/` + `ios/` projects (`ir.hamdanesh.app`, minSdk 24, compileSdk 37), Android backup/data-extraction rules excluding flutter_secure_storage prefs, iOS Keychain `first_unlock_this_device`, authentic `pubspec.lock`, `flutter-native-ci` (analyze, tests, Android debug build); iOS build and device tests NOT RUN. Fix: INTERNET permission added to the main Android manifest; CI now builds and inspects the release APK (aapt2).
 - P-30: hardened secure-token cleanup so access/refresh deletions are attempted independently; native cleanup failure is surfaced without leaking platform errors, and startup fails closed if cleanup cannot be confirmed. Added tests for both deletion-failure paths and startup fail-closed behavior.
 - Flutter CI (PR #22) now validates the latest P-30 code: Flutter 3.38.5 / Dart 3.10.4, analyze clean, 33 tests passed and one golden test skipped. — M2.7 (پیش‌نویس)
 - افزودن اسکلت `mobile/` (Flutter، Riverpod، fa/en ARB، OTP ساختگی، `/me`) با CI اختصاصی Flutter (P-32): analyze بدون مشکل، ۳۱ تست موفق + ۱ golden skip.
