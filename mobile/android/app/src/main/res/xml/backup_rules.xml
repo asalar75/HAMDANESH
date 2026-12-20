@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 and lower (android:fullBackupContent).
+  flutter_secure_storage 11.2.0 keeps ciphertext in two SharedPreferences files
+  (default config: "FlutterSecureStorage" and wrapped-key "FlutterSecureKeyStorage").
+  The Keystore key never leaves the device, so restoring only these files would produce
+  "InvalidKeyException: Failed to unwrap key". Auth tokens must never be backed up or restored.
+  android:allowBackup="false" is also set in the manifest; this file is defense in depth.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>
+</full-backup-content>
