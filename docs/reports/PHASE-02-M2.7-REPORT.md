@@ -1,6 +1,6 @@
 # گزارش M2.7 — اسکلت Flutter (Draft؛ P-30 در کد پیاده‌شده، پذیرش production مسدود)
 
-> **خلاصهٔ وضعیت (2026-12-20):** P-32 (CI موبایل) **Approved** و P-30 (`flutter_secure_storage` 11.2.0) **Approved مشروط** و در کد پیاده شده است (§۳‑ب)؛ CI کامل (analyze + ۳۳ تست موفق + ۱ golden skip) روی HEAD فعلی شاخهٔ CI در PR #22 سبز است. **ولی** پذیرش نهایی و ورود production مسدود است: پروژهٔ native (`mobile/android`, `mobile/ios`) وجود ندارد، هیچ تست Android/iOS اجرا نشده و `pubspec.lock` کامیت نشده. P-31 **باز و تأییدنشده** است. شواهد CI در §۳/§۳‑ب و کارهای باز در §۴. هیچ PR بدون تأیید نهایی مالک ادغام نمی‌شود.
+> **وضعیت جاری (2026-12-20؛ PR #24، HEAD `c00d57beac3e199f663ee6fc0b74c8540ef322e2`):** اسکلت native واقعی Android/iOS و `pubspec.lock` اصیل در PR #24 تولید/ثبت شده‌اند؛ ایراد INTERNET در manifest اصلی رفع و در APK نوع release با `aapt2` تأیید شده است. روی همین HEAD، push و pull_request هر دو workflow موبایل و backend سبز هستند؛ Flutter analyze بدون ایراد و تست‌ها `+40 ~1` (۴۰ موفق، فقط golden skip مستند)؛ Android debug و release build موفق. iOS build و تست واقعی دستگاه/emulator اجرا نشده‌اند و production-ready ادعا نمی‌شود. P-31، `intl: any`، تأیید مستقل `flutter_lints`، golden baseline و ماندگاری locale همچنان بازند. PR #24 Draft/ادغام‌نشده است و هیچ PR بدون تأیید نهایی مالک ادغام نمی‌شود.
 
 ## ۱. دامنهٔ نوشته‌شده
 - `mobile/` طبق P-12: `lib/{app,core,features,l10n}`؛ Riverpod 3.x بدون codegen (P-01)؛ fa پیش‌فرض + en با ARB/`gen_l10n` (P-16)؛ RTL خودکار با Locale؛ تم موقت.
@@ -14,7 +14,7 @@
 |---|---|
 | 01 | AsyncValue + skeleton؛ در widget test CI اجرا شد |
 | 03 | dedupe GET؛ کلید = توکن دسترسی فعلی + زبان + مسیر/query؛ تست واحد در CI موفق |
-| 09 | دسته‌بندی وابستگی‌ها: `flutter`/`flutter_localizations`/`flutter_test` از SDK؛ `flutter_riverpod ^3.0.0` طبق P-01 (Approved؛ constraint دقیق بدون lock پین نشده)؛ `intl: any` بدون pin و وضعیت نسخه **باز**؛ `flutter_lints ^6.0.0` **تأیید مستقل ندارد** (Approved تلقی نمی‌شود)؛ `pubspec.lock` کامیت نشده. P-32 فقط CI را تأیید می‌کند، نه هیچ بسته‌ای |
+| 09 | دسته‌بندی وابستگی‌ها: `flutter`/`flutter_localizations`/`flutter_test` از SDK؛ `flutter_riverpod ^3.0.0` طبق P-01 (Approved؛ constraint دقیق بدون lock پین نشده)؛ `intl: any` بدون pin و وضعیت نسخه **باز**؛ `flutter_lints ^6.0.0` **تأیید مستقل ندارد** (Approved تلقی نمی‌شود)؛ `pubspec.lock` در PR #24 تولید و commit شده؛ نسخه‌های resolved در lock قابل بازتولیدند، اما constraintهای باز `intl: any` و `flutter_lints ^6.0.0` نیازمند تصمیم جدا هستند. P-32 فقط CI را تأیید می‌کند، نه هیچ بسته‌ای |
 | 13 | timeout 15s؛ retry یک‌باره فقط GET؛ POST/PATCH بدون retry؛ تست واحد در CI موفق |
 | 16 | لغو واقعی `CancelToken`→`AbortSignal`→abort درخواست؛ GET مشترک فقط با لغو همهٔ مصرف‌کننده‌ها abort می‌شود؛ شمارندهٔ نسل در controller؛ تست واحد در CI موفق. لغو POST/PATCH اثر سمت سرور را تضمین نمی‌کند |
 | 21 | `ListView.builder` |
@@ -40,7 +40,7 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 - pub.dev (API نسخه، بدون علامت stored-copy): `flutter_secure_storage` **11.2.0** (انتشار 2026-09-16)؛ SDK `>=3.8.0 <4.0.0`، Flutter `>=3.19.0` ⇒ سازگار با Flutter 3.38.5 / Dart 3.10.4؛ بدون برچسب retracted/discontinued/advisory؛ مجوز **BSD-3-Clause**؛ README: Android Keystore (RSA‑OAEP + AES‑GCM)، backup caveat، iOS accessibility.
 - **اصلاح minSdk (2026-12-20):** مبنای طراحی Android **API 24** است، نه 23. changelog رسمی بسته (pub.dev/packages/flutter_secure_storage/changelog؛ صفحه بدون علامت stored-copy) برای **11.0.0 (2026-08-06)** می‌گوید: «Raised `minSdk` to 24 and `compileSdk` to 37»، با دلیل «Flutter 3.35 raised its own Android minimum to API 24». بخش Requirements در README صفحهٔ بسته هنوز مقدار قدیمی 23 را نشان می‌دهد؛ این ناسازگاری درونی خود بسته است و برای 11.2.0 ملاک changelog است. هر جا قبلاً `minSdk 23` آمده بود اصلاح شد. نکتهٔ مرتبط: `compileSdk 37` و (11.1.0) `checkUpgradeStatus()` برای گزارش از دست رفتن داده در ارتقای مستقیم major در طراحی scaffold/مهاجرت لحاظ شود.
 - شواهد زندهٔ CI: `flutter pub get` نسخهٔ `11.2.0` و وابستگی‌های تراگذری را resolve کرد (`flutter_secure_storage_darwin 0.4.3`، `_linux 3.0.3`، `_platform_interface 2.1.1`، `_web 2.1.1`، `_windows 4.2.2`)؛ `flutter analyze`: بدون مشکل. وابستگی‌های تراگذری بخشی از همان بستهٔ مصوب‌اند؛ بستهٔ مستقل دیگری اضافه نشد.
-- در `pubspec.yaml` نسخهٔ **دقیق** `11.2.0` (بدون `^`) آمد؛ `pubspec.lock` هنوز کامیت نشده (ر.ک. §۴).
+- در `pubspec.yaml` نسخهٔ **دقیق** `11.2.0` (بدون `^`) آمده؛ `pubspec.lock` اصیل با Flutter 3.38.5 تولید و در PR #24 commit شده است (ر.ک. §۳‑پ).
 
 **پیاده‌سازی:** `SecureKeyValue` (مرز باریک) + `PluginSecureKeyValue` (iOS: `first_unlock_this_device`)؛ `SecureTokenStore` با همان `TokenStore` (cache حافظه‌ای بعد از نوشتن موفق؛ خطای خواندن/جفت ناقص/نوشتن ناموفق ⇒ نشست نامعتبر و پاک‌سازی هر دو کلید؛ حذف‌ها مستقل و best-effort هستند و اگر پاک‌سازی native ناموفق باشد startup/clear با خطای عمومی fail-closed متوقف می‌شود)؛ `main.dart` آن را تزریق می‌کند؛ `InMemoryTokenStore` فقط تست. **Trade-off iOS:** `first_unlock_this_device` امکان refresh پس‌زمینه پس از اولین باز شدن قفل را می‌دهد و به دستگاه دیگر منتقل نمی‌شود؛ `unlocked` (پیش‌فرض افزونه) امن‌تر ولی refresh پس‌زمینه با قفل صفحه شکست می‌خورد.
 
@@ -49,10 +49,10 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 **نتیجهٔ CI (SHA `512105544b9ebfef92402cd1ecd46f3e8eb85cbd`، شاخهٔ PR #22):** flutter-ci push `50534482574` ✅، flutter-ci pull_request `50534487379` ✅، ci pull_request `50534487447` ✅؛ `analyze` بدون مشکل؛ `test`: «+31 ~1: All tests passed!». (اجرای اول `3233a38` روی تست ایستای من شکست خورد چون کامنت‌ها را هم اسکن می‌کرد؛ اصلاح شد.)
 
 **محدودیت‌های صریح (ادعای production-ready نمی‌شود):**
-- پروژهٔ native (`mobile/android`، `mobile/ios`) **در مخزن وجود ندارد**؛ بنابراین `allowBackup=false`، exclude داده‌های رمزشده، `minSdk 24`، و الزامات Keychain/entitlement **اعمال و آزمایش نشده**. ساخت پروژهٔ native (`flutter create`) تغییر بزرگ و جدا است و نیازمند تصمیم مالک.
+- **وضعیت تاریخی در زمان ثبت این بخش (2026-12-19):** پروژهٔ native هنوز وجود نداشت. این مانع با PR #24 رفع شد؛ وضعیت فعلی و شواهد در §۳‑پ و اصلاحیهٔ پایانی این گزارش ثبت شده است.
 - هیچ تست روی Android/iOS (emulator/دستگاه) اجرا نشده: kill/restart واقعی، backup/restore، reinstall، قفل دستگاه و `first_unlock_this_device` فقط با fake شبیه‌سازی شده‌اند؛ ماندگاری پس از reinstall در README افزونه «بیان نشده» است.
 - `PluginSecureKeyValue` در CI فقط کامپایل/analyze می‌شود؛ فراخوانی native اجرا نشده است.
-- تا اجرای تست دستگاه + پروژهٔ native، ورود production مسدود می‌ماند.
+- **مانع فعلی production:** تست واقعی دستگاه/emulator و build iOS هنوز انجام نشده‌اند؛ پروژهٔ native اکنون در PR #24 موجود است. تا تأیید native runtime روی پلتفرم‌های هدف، ورود production مسدود می‌ماند.
 
 ## ۳‑پ. اسکلت native (شاخه/PR #24؛ Draft، جدا از #20 و #22)
 **منشأ (provenance) فایل‌ها — بدون نوشتن دستی:** sandbox عامل Flutter و دسترسی به pub.dev ندارد؛ بنابراین یک workflow موقت (فقط `contents: read`، همان `checkout` پین‌شده و همان SDK رسمی پین‌شدهٔ P-32، بدون action/secret/artifact جدید) روی Flutter **3.38.5 / Dart 3.10.4** اجرا شد: `flutter pub get` و سپس `flutter create --platforms=android,ios --org ir.hamdanesh --project-name app .` در یک کپی موقت (تا `applicationId = ir.hamdanesh.app` تولید شود؛ `pubspec.yaml`/`lib` موجود دست‌نخورده ماند) و خروجی به‌صورت tar.gz/base64 در لاگ چاپ شد (run `50567629143`). SHA-256 بستهٔ چاپ‌شده با فایل رمزگشایی‌شده برابر بود (`native.tgz` = `87dfc7d9…c2adb`، `lock.tgz` = `a21ba80e…971ec`؛ `pubspec.lock` = `297ff1c3…ecc5`). همان workflow موقت پس از استفاده حذف شد. فایل‌های ignore‌شده/IDE (`local.properties`، `GeneratedPluginRegistrant`، `ios/Flutter/ephemeral`، `*.iml`، `.idea`، `gradlew*`/`gradle-wrapper.jar`) کامیت نشدند.
@@ -71,14 +71,28 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 
 **اصلاح بازبینی مالک (2026-12-20، HEAD بررسی‌شده `874b4e3`):** `android.permission.INTERNET` فقط در manifest‌های debug/profile بود و در `src/main/AndroidManifest.xml` نبود (build release بدون شبکه). اصلاح: `<uses-permission android:name="android.permission.INTERNET"/>` در manifest اصلی (بیرون از `application`)؛ مجوزهای debug/profile حذف نشد؛ تست `native_config_test.dart` جدید؛ CI حالا `flutter build apk --release` را هم می‌سازد (release با کلید debug امضا می‌شود چون پیش‌فرض `flutter create` است؛ فقط اعتبارسنجی manifest است، نه build production) و با `aapt2 dump permissions` وجود INTERNET را در **APK release** بررسی می‌کند. نتیجه روی SHA `b5fc85d1fb1fb6763124bb3cc76954b23c8e4ffa`: flutter-native-ci push `50576871958` ✅ و pull_request `50576875714` ✅؛ «+40 ~1: All tests passed!»؛ `app-release.apk` ساخته شد و aapt2 `uses-permission: name='android.permission.INTERNET'` را نشان داد؛ `allowBackup=false` در APK release هم تأیید شد؛ بک‌اند `ci` push `50576871973` ✅ / pull_request `50576875679` ✅. (نتایج پیشین روی `e926735`/`874b4e3` مربوط به پیش از این اصلاح‌اند.)
 
-## ۴. کارهای باز / موانع تکمیل (حذف یا تأیید ضمنی نشده)
-1. `pubspec.lock` فقط در شاخهٔ native (PR #24) با `flutter pub get` روی Flutter 3.38.5 تولید و کامیت شد (§۳‑پ)؛ در #20/#22 هنوز نیست.
+## ۴. کارهای باز / موانع تکمیل (حذف یا تأیید ضمنی نشده؛ وضعیت جاری PR #24)
+1. `pubspec.lock` در شاخهٔ native (PR #24) با `flutter pub get` روی Flutter 3.38.5 تولید و commit شد (§۳‑پ)؛ در #20/#22 مستقل از این PR وجود ندارد، چون PR #24 هنوز ادغام نشده است.
 2. `intl: any` (مطابق الگوی `flutter_localizations`)؛ پین/تأیید نسخه باز است.
 3. وضعیت تأیید `flutter_lints ^6.0.0` (و `flutter_riverpod ^3.0.0` فراتر از P-01) باز است.
 4. golden baseline تولید نشده؛ تست golden skip است (`--update-goldens --dart-define=RUN_GOLDEN=true` و کامیت baseline لازم است).
-5. **P-30:** Approved مشروط و پیاده‌شده در کد (§۳‑ب)؛ پروژهٔ native و تنظیمات backup/minSdk در PR #24 آمده (§۳‑پ)؛ مانع production باقی است: تست دستگاه/emulator Android/iOS و build iOS (NOT RUN).
+5. **P-30:** Approved مشروط و پیاده‌شده در کد (§۳‑ب)؛ پروژهٔ native و تنظیمات backup/minSdk/INTERNET در PR #24 آمده (§۳‑پ) و CI Android debug/release موفق است؛ مانع production باقی است: تست دستگاه/emulator Android/iOS و build iOS (NOT RUN).
 6. **P-31:** باز و تأییدنشده؛ دو گزینهٔ باز: (الف) ادامهٔ `dart:io` (توصیهٔ فعلی؛ نیازهای M2.7 پیاده و تست‌شده، بدون وابستگی جدید)، (ب) بستهٔ HTTP (`http` یا `dio`؛ سطح API/ابزار بیشتر با هزینهٔ وابستگی). HTTP فعلی `dart:io` است و تغییر نکرده.
 7. **locale:** انتخاب کاربر فقط در حافظه است (ماندگاری نیازمند ذخیره‌ساز تأییدنشده)؛ `PATCH /me` برای `locale` فراخوانی نمی‌شود.
 8. **PERF-27:** اندازه‌گیری روی دستگاه واقعی انجام نشده؛ تست integration/دستگاه نیست.
 9. OQ-CAL / OQ-BRAND / OQ-SMS باز. Fake OTP فقط با `USE_FAKE_OTP=true` (پیش‌فرض false).
 10. **timeout:** برای POST/PATCH، timeout یعنی نتیجهٔ سمت سرور نامعلوم (`ApiException.outcomeUnknown=true`) و retry خودکار ندارد؛ تکرار امن فقط با Idempotency-Key در مراحل مالی/رزرو؛ abort سمت کلاینت اثر سرور را لغو نمی‌کند.
+
+
+## اصلاحیهٔ وضعیت جاری PR #24 (2026-12-20؛ مرجع نهایی)
+
+بندهای پیشین این گزارش که native project یا lockfile را «موجود نیست/commit نشده» می‌خوانند، snapshot تاریخی پیش از اجرای PR #24 هستند و برای وضعیت جاری معتبر نیستند. مرجع جاری این اصلاحیه و HEAD زیر است:
+
+- **PR/branch:** #24، `hamdanesh-phase-02-m2.7-native`، Draft و ادغام‌نشده؛ HEAD `c00d57beac3e199f663ee6fc0b74c8540ef322e2`.
+- **رفع ایراد شبکه:** `android.permission.INTERNET` در `mobile/android/app/src/main/AndroidManifest.xml` در سطح manifest و بیرون از `<application>` اضافه شده؛ تست ایستای `mobile/test/native_config_test.dart` آن را بررسی می‌کند. در APK release نیز `aapt2 dump permissions` مجوز را تأیید کرده است.
+- **Android CI:** `flutter build apk --debug` و `flutter build apk --release` موفق؛ APK release با package `ir.hamdanesh.app`، `minSdk 24`، `compileSdk 37`، `INTERNET` و `allowBackup=false` تأیید شده. Release با debug signing key پیش‌فرض scaffold امضا شده و **production signing نیست**.
+- **Flutter CI روی HEAD دقیق:** `flutter-native-ci` push Run `50577533810` و pull_request Run `50577536662` هر دو success؛ `flutter pub get --enforce-lockfile` و `gen-l10n` موفق، `flutter analyze` بدون issue، تست `+40 ~1` (۴۰ موفق و یک golden skip مستند). Flutter `3.38.5` / Dart `3.10.4`.
+- **Backend CI روی همان HEAD:** push Run `50577533856` و pull_request Run `50577536659` هر دو success، هرکدام ۵/۵ job.
+- **iOS و دستگاه:** build iOS، simulator/emulator و دستگاه فیزیکی **NOT RUN** (macOS runner/device approval unavailable). بنابراین Keychain/Keystore، backup/restore، reinstall و lifecycle واقعی هنوز runtime-verified نیستند.
+- **محدودیت‌های خارج از دامنهٔ این اصلاح:** P-31، `intl: any`، `flutter_lints ^6.0.0`، golden baseline، locale persistence و OQ-CAL/BRAND/SMS باز می‌مانند. این PR آن‌ها را ضمنی تأیید یا حل نمی‌کند.
+- **تصمیم merge:** هیچ merge انجام نشده؛ PR #24 همچنان Draft است و منتظر بازبینی/مجوز نهایی مالک می‌ماند.
