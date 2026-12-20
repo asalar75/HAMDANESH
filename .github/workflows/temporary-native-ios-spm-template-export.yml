@@ -1,0 +1,43 @@
+name: temporary-native-ios-spm-template-export
+on:
+  push:
+    branches:
+      - hamdanesh-phase-02-m2.7-native
+permissions:
+  contents: read
+concurrency:
+  group: temporary-native-ios-spm-template-export
+  cancel-in-progress: true
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Checkout pinned Flutter SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flutter/flutter
+          ref: f6ff1529fd6d8af5f706051d9251ac9231c83407
+          path: .flutter-sdk
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate the official iOS scaffold with SPM enabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="${GITHUB_WORKSPACE}/.flutter-sdk/bin:${PATH}"
+          flutter --version
+          flutter config --enable-swift-package-manager
+          cp -a mobile /tmp/hamdanesh-ios
+          rm -rf /tmp/hamdanesh-ios/ios
+          cd /tmp/hamdanesh-ios
+          flutter create --platforms=ios --org ir.hamdanesh --project-name app .
+          echo "===PBX_BEGIN==="
+          cat ios/Runner.xcodeproj/project.pbxproj
+          echo "===PBX_END==="
+          echo "===IOS_FILES==="
+          find ios -maxdepth 3 -type f | sort
