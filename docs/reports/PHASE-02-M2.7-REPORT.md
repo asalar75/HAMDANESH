@@ -54,12 +54,27 @@ PERF-10 (optimistic UI) برای مالی/رزرو ممنوع و استفاده 
 - `PluginSecureKeyValue` در CI فقط کامپایل/analyze می‌شود؛ فراخوانی native اجرا نشده است.
 - تا اجرای تست دستگاه + پروژهٔ native، ورود production مسدود می‌ماند.
 
+## ۳‑پ. اسکلت native (شاخه/PR #24؛ Draft، جدا از #20 و #22)
+**منشأ (provenance) فایل‌ها — بدون نوشتن دستی:** sandbox عامل Flutter و دسترسی به pub.dev ندارد؛ بنابراین یک workflow موقت (فقط `contents: read`، همان `checkout` پین‌شده و همان SDK رسمی پین‌شدهٔ P-32، بدون action/secret/artifact جدید) روی Flutter **3.38.5 / Dart 3.10.4** اجرا شد: `flutter pub get` و سپس `flutter create --platforms=android,ios --org ir.hamdanesh --project-name app .` در یک کپی موقت (تا `applicationId = ir.hamdanesh.app` تولید شود؛ `pubspec.yaml`/`lib` موجود دست‌نخورده ماند) و خروجی به‌صورت tar.gz/base64 در لاگ چاپ شد (run `50567629143`). SHA-256 بستهٔ چاپ‌شده با فایل رمزگشایی‌شده برابر بود (`native.tgz` = `87dfc7d9…c2adb`، `lock.tgz` = `a21ba80e…971ec`؛ `pubspec.lock` = `297ff1c3…ecc5`). همان workflow موقت پس از استفاده حذف شد. فایل‌های ignore‌شده/IDE (`local.properties`، `GeneratedPluginRegistrant`، `ios/Flutter/ephemeral`، `*.iml`، `.idea`، `gradlew*`/`gradle-wrapper.jar`) کامیت نشدند.
+
+**تغییرات دستی روی خروجی تولیدشده (فقط پیکربندی):** `compileSdk = 37` و `minSdk = 24` صریح (به‌جای `flutter.compileSdkVersion/minSdkVersion`)؛ `android:allowBackup="false"` + `fullBackupContent` + `dataExtractionRules`؛ دو فایل `res/xml`؛ حذف TODO شناسه. `label` برنامه همان مقدار تولیدشدهٔ `app` است (نام/برند: OQ-BRAND باز).
+
+**شناسه‌ها:** Android `applicationId` و `namespace` = `ir.hamdanesh.app`؛ iOS `PRODUCT_BUNDLE_IDENTIFIER = ir.hamdanesh.app` در Debug/Release/Profile و `ir.hamdanesh.app.RunnerTests` برای هدف تست. هدف استقرار iOS `13.0` (همان `s.ios.deployment_target` افزونهٔ `flutter_secure_storage_darwin 0.4.3`).
+
+**Android backup (مطابق منبع نصب‌شدهٔ 11.2.0 در pub-cache CI):** README افزونه: `allowBackup=false` و exclude فایل‌های SharedPreferences (خطای `Failed to unwrap key`). نام‌ها از کد افزونه (پیکربندی پیش‌فرض، بدون `storageNamespace`/`sharedPreferencesName` سفارشی): دادهٔ رمزشده `FlutterSecureStorage.xml` و کلید wrap‌شده `FlutterSecureKeyStorage.xml`. هر دو در `backup_rules.xml` (Android ≤11) و در هر دو بخش `cloud-backup` و `device-transfer` از `data_extraction_rules.xml` (Android 12+) exclude شدند؛ XML با parser معتبر بود و `aapt2` روی APK ساخته‌شده `allowBackup=false` و ارجاع هر دو منبع را تأیید کرد. اگر در آینده `storageNamespace` یا نام سفارشی افزوده شود باید قواعد به‌روز شود.
+
+**iOS Keychain:** enum نصب‌شده (`apple_options.dart`) شامل `passcode`, `unlocked`, `unlocked_this_device`, `first_unlock`, `first_unlock_this_device` است. انتخاب: **`first_unlock_this_device`** (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`): refresh پس‌زمینه پس از اولین باز شدن قفل کار می‌کند و آیتم در backup/iCloud/انتقال دستگاه منتقل نمی‌شود. Trade-off: ضعیف‌تر از `unlocked*` (در دسترس بودن پس از اولین unlock تا reboot)، و `passcode` به وجود گذرواژهٔ دستگاه وابسته و برای کاربران بدون آن شکست می‌خورد. Keychain در iOS ممکن است پس از حذف/نصب مجدد برنامه باقی بماند (ر.ک. README افزونه)؛ رفتار واقعی روی دستگاه **NOT RUN**.
+
+**CI (`.github/workflows/flutter-native-ci.yml`، فقط روی شاخهٔ native):** `flutter pub get --enforce-lockfile` (lock کامیت‌شده باید با resolve یکسان باشد)، `gen-l10n`، `analyze`، `flutter test` (شامل `native_config_test.dart`: شناسه‌ها، minSdk/compileSdk، backup، Keychain) و job جدا برای `flutter build apk --debug` + بررسی manifest ساخته‌شده با `aapt2`. JDK: Gradle 8.14/Kotlin 2.2 با JDK 25 پیش‌فرض ران‌نر شکست خورد (`What went wrong: 25.0.5.1`)؛ با JDK 17 از پیش نصب‌شدهٔ ران‌نر (`JAVA_HOME_17_X64`، بدون action جدید) حل شد.
+
+**نتایج (SHA کد `e92673537f572a7df74e3cc13583aede5e47d88b`):** flutter-native-ci push `50568690839` ✅ و pull_request `50568695695` ✅ (analyze: No issues found؛ تست: «+39 ~1: All tests passed!» = 33 تست قبلی + 6 تست جدید، 1 golden skip قدیمی و توضیح‌داده‌شده؛ Android debug APK ساخته شد؛ aapt2: `package: name='ir.hamdanesh.app'`, `compileSdkVersion='37'`, `allowBackup=false`). ci بک‌اند push `50568690837` ✅ / pull_request `50568695712` ✅. **iOS build: NOT RUN** (ران‌نر macOS تأیید نشده). **تست emulator/دستگاه (Keystore/Keychain، backup/restore، reinstall، قفل دستگاه): NOT RUN.** AGP 8.11.1 با `compileSdk 37` بدون خطا ساخت (در لاگ هشدار compileSdk یافت نشد). minSdk 24 با تست استاتیک و `build.gradle.kts` پوشش داده شده است.
+
 ## ۴. کارهای باز / موانع تکمیل (حذف یا تأیید ضمنی نشده)
-1. `pubspec.lock` کامیت نشده (resolve در CI انجام می‌شود ولی lock پین نشده).
+1. `pubspec.lock` فقط در شاخهٔ native (PR #24) با `flutter pub get` روی Flutter 3.38.5 تولید و کامیت شد (§۳‑پ)؛ در #20/#22 هنوز نیست.
 2. `intl: any` (مطابق الگوی `flutter_localizations`)؛ پین/تأیید نسخه باز است.
 3. وضعیت تأیید `flutter_lints ^6.0.0` (و `flutter_riverpod ^3.0.0` فراتر از P-01) باز است.
 4. golden baseline تولید نشده؛ تست golden skip است (`--update-goldens --dart-define=RUN_GOLDEN=true` و کامیت baseline لازم است).
-5. **P-30:** Approved مشروط و پیاده‌شده در کد (§۳‑ب)؛ مانع production باقی است: نبود پروژهٔ native و تست دستگاه Android/iOS؛ backup/minSdk اعمال نشده.
+5. **P-30:** Approved مشروط و پیاده‌شده در کد (§۳‑ب)؛ پروژهٔ native و تنظیمات backup/minSdk در PR #24 آمده (§۳‑پ)؛ مانع production باقی است: تست دستگاه/emulator Android/iOS و build iOS (NOT RUN).
 6. **P-31:** باز و تأییدنشده؛ دو گزینهٔ باز: (الف) ادامهٔ `dart:io` (توصیهٔ فعلی؛ نیازهای M2.7 پیاده و تست‌شده، بدون وابستگی جدید)، (ب) بستهٔ HTTP (`http` یا `dio`؛ سطح API/ابزار بیشتر با هزینهٔ وابستگی). HTTP فعلی `dart:io` است و تغییر نکرده.
 7. **locale:** انتخاب کاربر فقط در حافظه است (ماندگاری نیازمند ذخیره‌ساز تأییدنشده)؛ `PATCH /me` برای `locale` فراخوانی نمی‌شود.
 8. **PERF-27:** اندازه‌گیری روی دستگاه واقعی انجام نشده؛ تست integration/دستگاه نیست.

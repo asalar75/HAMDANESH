@@ -117,5 +117,5 @@ jobs:
         run: |
           BT=$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)
           APK=mobile/build/app/outputs/flutter-apk/app-debug.apk
-          "${BT}/aapt2" dump badging "${APK}" | grep -E "^package:|sdkVersion|compileSdkVersion"
+          "${BT}/aapt2" dump badging "${APK}" | grep -E -i "^package:|sdkVersion"
           "${BT}/aapt2" dump xmltree --file AndroidManifest.xml "${APK}" | grep -E "allowBackup|fullBackupContent|dataExtractionRules"

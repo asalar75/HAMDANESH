@@ -138,3 +138,7 @@ Phase 00 (ادغام‌شده): ۱۳ فایل مستند (README، CLAUDE، CHAN
 2. FK مربوط به `order_id` را با مهاجرت به `booking_bookings` و `consultations_consultations` بیفزاید.
 3. Adapter درگاه را با تبدیل ریال/تومان **فقط در Adapter** و تست واحد بسازد (D-19؛ قرارداد واحد پول درگاه پیش از انتخاب نهایی بررسی شود).
 4. همان تست‌های قرارداد فاز 05 را روی پیاده‌سازی واقعی سبز کند و Fake را از مسیر اجرا خارج کند.
+
+## M2.7 native scaffold (PR #24، 2026-12-20، Draft)
+- شاخهٔ `hamdanesh-phase-02-m2.7-native`: پروژه‌های native واقعی (Flutter 3.38.5)، `pubspec.lock` اصیل، قواعد backup و CI native؛ جزئیات و شواهد در `docs/reports/PHASE-02-M2.7-REPORT.md` §۳‑پ.
+- هنوز باز: build iOS (ران‌نر macOS تأییدنشده)، تست دستگاه/emulator، P-31، `intl: any`، `flutter_lints`، golden baseline، ماندگاری locale، OQ-CAL/BRAND/SMS. هیچ merge بدون تأیید صریح مالک.
