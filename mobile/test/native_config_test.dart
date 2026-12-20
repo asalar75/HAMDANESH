@@ -69,6 +69,12 @@ void main() {
       expect(ids.where((id) => id == appId).length, 3); // Debug, Release, Profile
     });
 
+    test('Flutter generated plugin Swift package is wired into the Xcode project', () {
+      expect(pbxproj, contains('FlutterGeneratedPluginSwiftPackage'));
+      expect(pbxproj, contains('XCLocalSwiftPackageReference'));
+      expect(pbxproj, contains('XCSwiftPackageProductDependency'));
+    });
+
     test('Keychain accessibility is chosen explicitly in Dart', () {
       final dart = read('lib/core/auth/secure_key_value.dart');
       expect(dart, contains('KeychainAccessibility.first_unlock_this_device'));
