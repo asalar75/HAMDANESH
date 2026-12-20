@@ -2,10 +2,11 @@
 
 قالب بر پایهٔ [Keep a Changelog](https://keepachangelog.com/) است. تاریخ‌ها به‌صورت UTC/میلادی ثبت می‌شوند.
 
-## [Unreleased] — M2.7 گزارش تصمیم‌محور (2026-12-19)
-- افزودن `docs/reports/PHASE-02-M2.7-BLOCKERS-AND-DECISIONS.md`: مقایسهٔ P-30/P-31 و چک‌لیست موانع M2.7؛ فقط مستندات، بدون تغییر کد/وابستگی؛ تصمیم‌ها تأییدنشده.
-
 ## [Unreleased]
+
+### Added — M2.7 گزارش تصمیم‌محور (2026-12-19)
+- افزودن `docs/reports/PHASE-02-M2.7-BLOCKERS-AND-DECISIONS.md`: مقایسهٔ P-30/P-31 و چک‌لیست موانع M2.7؛ فقط مستندات، بدون تغییر کد/وابستگی. وضعیت تصمیم‌ها: P-30 **Approved (مشروط)** طبق `docs/DECISIONS.md` (2026-12-19)؛ P-31 و سایر موارد (`intl`، `flutter_lints`، OQها) باز/تأییدنشده.
+- اصلاح مستندی (2026-12-20): حذف ادعای نادرست `mocktail`؛ شمار تست `api_client_test` ۱۷ (روی #20 `003c2f4`)؛ وضعیت lock/scaffold با ارجاع به PR #24؛ برچسب «snapshot تاریخی» برای دادهٔ قدیمی.
 
 ### Added — Phase 01 [وضعیت در تاریخ 2026-11-20 / تاریخی؛ «در حال انجام» و «NOT RUN» آن زمان بعداً با شواهد CI تکمیل شد، به بخش‌های 2026-12-12 و 2026-12-13 بالاتر/پایین‌تر و `docs/reports/PHASE-01-REPORT.md` نگاه کنید] — 2026-11-20
 - `backend/`: اسکلت Django 5.2 LTS (`config/settings/{base,dev,test,prod}`)، `apps/common` (مدل پایه UUIDv4، `IdempotencyKey`، `OutboxEvent`، سرویس‌های idempotency/outbox، middleware `X-Request-ID`، قالب خطا، صفحه‌بندی cursor، `health/live|ready`، OpenAPI با drf-spectacular، فیلد مبلغ `TomanField`/`TomanAmountField` با قاعدهٔ `_toman`)، Celery (worker/beat، تسک outbox)، migrationهای `0001_extensions` و `0002`.
