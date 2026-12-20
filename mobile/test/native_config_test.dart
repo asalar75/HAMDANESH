@@ -26,6 +26,15 @@ void main() {
       expect(int.parse(compile!.group(1)!), greaterThanOrEqualTo(37));
     });
 
+    test('Gradle wrapper pins an official distribution checksum', () {
+      final props = read('android/gradle/wrapper/gradle-wrapper.properties');
+      expect(props, contains('gradle-8.14-all.zip'));
+      expect(
+          props,
+          contains('distributionSha256Sum='
+              'efe9a3d147d948d7528a9887fa35abcf24ca1a43ad06439996490f77569b02d1'));
+    });
+
     test('main manifest declares INTERNET outside <application>', () {
       const permission =
           '<uses-permission android:name="android.permission.INTERNET"/>';

@@ -49,3 +49,8 @@
 
 ## ۵. اصلاحات این چرخه (در محدودهٔ مصوب)
 F1 (CFBundleLocalizations fa/en + تست) و F2 (README). بقیه به‌دلیل نیاز به تصمیم/ابزار/دستگاه اصلاح نشدند. کد وابستگی/P-31/locale/OQ تغییر نکرد.
+
+## ۶. پیگیری F7/F8 (دستور Issue #18، کامنت `7883768724`)
+- **F7 — اصلاح شد:** retry در `flutter-native-ci.yml` فقط وقتی تکرار می‌شود که لاگ build دقیقاً `Received status code 429` داشته باشد (همان خط شکست واقعی run `50569269184`)؛ هر شکست دیگر (پیکربندی، compile، resolve نامرتبط، mismatch checksum) بی‌درنگ fail می‌شود؛ retry واقعی تا ۳ بار و با پیام قابل مشاهده. exit code با `set -o pipefail` + `tee` حفظ می‌شود.
+- **F8 — اصلاح شد:** `distributionSha256Sum` برای `gradle-8.14-all.zip` در `gradle-wrapper.properties` افزوده شد. مقدار از صفحهٔ رسمی `https://gradle.org/release-checksums/` (ورودی دقیق 8.14، نوع Complete/-all) گرفته شد؛ **توجه:** ابزار خواندن وب این صفحه را به‌صورت «stored copy» برگرداند و فایل `.sha256` رسمی را به‌صورت باینری/placeholder (غیرقابل خواندن) نمایش داد، پس اعتبارسنجی نهایی توسط خود Gradle wrapper در CI انجام می‌شود (دانلود روی ران‌نر تازه؛ mismatch ⇒ شکست build) و تست `native_config_test.dart` وجود مقدار را کنترل می‌کند. مقدار از منبع ثالث کپی نشد.
+- بدون تغییر: dependency، secret، signing، trigger، locale، P-31، OQ، برند، Keychain.

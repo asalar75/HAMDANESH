@@ -115,11 +115,18 @@ jobs:
       - name: Build Android debug APK
         working-directory: mobile
         # Maven Central/Gradle plugin portal occasionally answer HTTP 429 to shared runner IPs;
-        # retry the whole build (up to 3 attempts) only for such transient dependency downloads.
+        # retry the build (up to 3 attempts) only when the log contains "Received status code 429".
         run: |
+          set -o pipefail
+          LOG="${RUNNER_TEMP}/build-debug.log"
           for attempt in 1 2 3; do
-            if flutter build apk --debug; then exit 0; fi
-            echo "Attempt ${attempt} failed"; sleep $((attempt * 60))
+            if flutter build apk --debug 2>&1 | tee "${LOG}"; then exit 0; fi
+            # Retry ONLY when the log proves an HTTP 429 from a dependency host; any other
+            # failure (config, compile, unrelated resolution, checksum mismatch) fails at once.
+            if ! grep -q "Received status code 429" "${LOG}"; then
+              echo "Non-retryable build failure (no HTTP 429 in log)"; exit 1
+            fi
+            echo "HTTP 429 from a dependency host; attempt ${attempt} of 3"; sleep $((attempt * 60))
           done
           exit 1
 
@@ -135,9 +142,16 @@ jobs:
       - name: Build Android release APK
         working-directory: mobile
         run: |
+          set -o pipefail
+          LOG="${RUNNER_TEMP}/build-release.log"
           for attempt in 1 2 3; do
-            if flutter build apk --release; then exit 0; fi
-            echo "Attempt ${attempt} failed"; sleep $((attempt * 60))
+            if flutter build apk --release 2>&1 | tee "${LOG}"; then exit 0; fi
+            # Retry ONLY when the log proves an HTTP 429 from a dependency host; any other
+            # failure (config, compile, unrelated resolution, checksum mismatch) fails at once.
+            if ! grep -q "Received status code 429" "${LOG}"; then
+              echo "Non-retryable build failure (no HTTP 429 in log)"; exit 1
+            fi
+            echo "HTTP 429 from a dependency host; attempt ${attempt} of 3"; sleep $((attempt * 60))
           done
           exit 1
 
