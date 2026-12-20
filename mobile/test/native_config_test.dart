@@ -75,6 +75,20 @@ void main() {
       expect(pbxproj, contains('XCSwiftPackageProductDependency'));
     });
 
+    test('Info.plist declares the approved locales (P-16: fa, en)', () {
+      final plist = read('ios/Runner/Info.plist');
+      final block = RegExp(
+              r'<key>CFBundleLocalizations</key>\s*<array>(.*?)</array>',
+              dotAll: true)
+          .firstMatch(plist);
+      expect(block, isNotNull);
+      final locales = RegExp(r'<string>([^<]+)</string>')
+          .allMatches(block!.group(1)!)
+          .map((m) => m.group(1))
+          .toSet();
+      expect(locales, {'fa', 'en'});
+    });
+
     test('Keychain accessibility is chosen explicitly in Dart', () {
       final dart = read('lib/core/auth/secure_key_value.dart');
       expect(dart, contains('KeychainAccessibility.first_unlock_this_device'));
