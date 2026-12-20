@@ -26,6 +26,14 @@ void main() {
       expect(int.parse(compile!.group(1)!), greaterThanOrEqualTo(37));
     });
 
+    test('main manifest declares INTERNET outside <application>', () {
+      const permission =
+          '<uses-permission android:name="android.permission.INTERNET"/>';
+      expect(manifest, contains(permission));
+      expect(manifest.indexOf(permission),
+          lessThan(manifest.indexOf('<application')));
+    });
+
     test('backup is disabled and rules are referenced', () {
       expect(manifest, contains('android:allowBackup="false"'));
       expect(manifest, contains('android:fullBackupContent="@xml/backup_rules"'));

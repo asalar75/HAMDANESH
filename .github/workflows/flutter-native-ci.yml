@@ -120,9 +120,28 @@ jobs:
           done
           exit 1
 
-      - name: Verify built manifest identifiers and backup flags
+      - name: Verify built debug manifest identifiers and backup flags
         run: |
           BT=$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)
           APK=mobile/build/app/outputs/flutter-apk/app-debug.apk
           "${BT}/aapt2" dump badging "${APK}" | grep -E -i "^package:|sdkVersion"
+          "${BT}/aapt2" dump xmltree --file AndroidManifest.xml "${APK}" | grep -E "allowBackup|fullBackupContent|dataExtractionRules"
+
+      # The generated release buildType is signed with the debug key (flutter create default);
+      # this validates the release manifest only and is NOT a production-signed build.
+      - name: Build Android release APK
+        working-directory: mobile
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --release; then exit 0; fi
+            echo "Attempt ${attempt} failed"; sleep $((attempt * 60))
+          done
+          exit 1
+
+      - name: Verify release APK has INTERNET permission, identifiers and backup flags
+        run: |
+          BT=$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)
+          APK=mobile/build/app/outputs/flutter-apk/app-release.apk
+          "${BT}/aapt2" dump badging "${APK}" | grep -E -i "^package:|sdkVersion|uses-permission"
+          "${BT}/aapt2" dump permissions "${APK}" | tee /dev/stderr | grep -q "android.permission.INTERNET"
           "${BT}/aapt2" dump xmltree --file AndroidManifest.xml "${APK}" | grep -E "allowBackup|fullBackupContent|dataExtractionRules"
