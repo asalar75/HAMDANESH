@@ -12,8 +12,9 @@ abstract class SecureKeyValue {
 /// - iOS: Keychain با `first_unlock_this_device`: پس از اولین باز شدن قفل دستگاه برای refresh
 ///   پس‌زمینه در دسترس است، و به دستگاه دیگر (backup/iCloud/انتقال) منتقل نمی‌شود.
 ///   Trade-off: `unlocked` (پیش‌فرض افزونه) امن‌تر ولی refresh پس‌زمینه با قفل صفحه شکست می‌خورد.
-/// - Android: Keystore (پیش‌فرض افزونه)؛ تنظیمات backup/minSdk در پروژهٔ native لازم است و
-///   پروژهٔ `android/` هنوز در مخزن نیست (ر.ک. گزارش M2.7).
+/// - Android: Keystore (پیش‌فرض افزونه)؛ `allowBackup=false` و قواعد
+///   `backup_rules.xml` / `data_extraction_rules.xml` فایل‌های SharedPreferences افزونه را
+///   از backup ابری و device-transfer حذف می‌کنند (پروژهٔ `android/`، ر.ک. گزارش M2.7).
 class PluginSecureKeyValue implements SecureKeyValue {
   PluginSecureKeyValue([FlutterSecureStorage? storage])
       : _s = storage ??

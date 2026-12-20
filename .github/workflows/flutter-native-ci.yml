@@ -1,0 +1,173 @@
+# M2.7 native scaffold (PR #24). Validates the committed Android/iOS projects and the
+# authentic pubspec.lock. Reuses the pinned checkout action and the official Flutter SDK
+# pin of flutter-ci (P-32). No new action, package, secret, cache, artifact or external
+# service; read-only permissions. iOS build is NOT RUN (no macOS runner approved).
+name: flutter-native-ci
+
+on:
+  push:
+    branches:
+      - hamdanesh-phase-02-m2.7-native
+  pull_request:
+    branches:
+      - hamdanesh-phase-02-m2.7
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Flutter analyze, tests and native config checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned official Flutter SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flutter/flutter
+          ref: f6ff1529fd6d8af5f706051d9251ac9231c83407 # Flutter 3.38.5
+          path: .flutter-sdk
+          fetch-depth: 0 # Flutter derives its SDK version from Git tags/history
+          persist-credentials: false
+
+      - name: Add Flutter SDK to PATH
+        run: echo "${GITHUB_WORKSPACE}/.flutter-sdk/bin" >> "${GITHUB_PATH}"
+
+      - name: Verify Flutter and Dart toolchain
+        run: |
+          flutter --version
+          dart --version
+
+      - name: Enable the Flutter Swift Package Manager integration
+        run: flutter config --enable-swift-package-manager
+
+      - name: Resolve dependencies against the committed lockfile
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate localization code
+        working-directory: mobile
+        run: flutter gen-l10n
+
+      - name: Analyze Flutter code
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: flutter test --reporter expanded
+
+  android:
+    name: Android debug and release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned official Flutter SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flutter/flutter
+          ref: f6ff1529fd6d8af5f706051d9251ac9231c83407 # Flutter 3.38.5
+          path: .flutter-sdk
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Add Flutter SDK to PATH
+        run: echo "${GITHUB_WORKSPACE}/.flutter-sdk/bin" >> "${GITHUB_PATH}"
+
+      - name: Use the runner's preinstalled JDK 17 (Gradle 8.14 / Kotlin 2.2 do not support the default JDK 25)
+        run: |
+          test -d "${JAVA_HOME_17_X64}"
+          echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "${GITHUB_ENV}"
+          echo "${JAVA_HOME_17_X64}/bin" >> "${GITHUB_PATH}"
+
+      - name: Toolchain versions
+        run: |
+          flutter --version
+          java -version
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+
+      - name: Resolve dependencies against the committed lockfile
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate localization code
+        working-directory: mobile
+        run: flutter gen-l10n
+
+      - name: Verify pinned Gradle wrapper checksum against the official distribution
+        run: |
+          set -o pipefail
+          URL=$(sed -n 's/^distributionUrl=//p' mobile/android/gradle/wrapper/gradle-wrapper.properties | sed 's#\\:#:#')
+          SUM=$(sed -n 's/^distributionSha256Sum=//p' mobile/android/gradle/wrapper/gradle-wrapper.properties)
+          echo "distribution: ${URL}"
+          test -n "${URL}" && test -n "${SUM}"
+          curl -fsSL "${URL}" | sha256sum | awk -v want="${SUM}" '{ if ($1 == want) { print "checksum OK: " $1; exit 0 } else { print "checksum MISMATCH: " $1 " != " want; exit 1 } }'
+
+      - name: Build Android debug APK
+        working-directory: mobile
+        # Maven Central/Gradle plugin portal occasionally answer HTTP 429 to shared runner IPs;
+        # retry the build (up to 3 attempts) only when the log contains "Received status code 429".
+        run: |
+          set -o pipefail
+          LOG="${RUNNER_TEMP}/build-debug.log"
+          for attempt in 1 2 3; do
+            if flutter build apk --debug 2>&1 | tee "${LOG}"; then exit 0; fi
+            # Retry ONLY when the log proves an HTTP 429 from a dependency host; any other
+            # failure (config, compile, unrelated resolution, checksum mismatch) fails at once.
+            if ! grep -q "Received status code 429" "${LOG}"; then
+              echo "Non-retryable build failure (no HTTP 429 in log)"; exit 1
+            fi
+            echo "HTTP 429 from a dependency host; attempt ${attempt} of 3"; sleep $((attempt * 60))
+          done
+          exit 1
+
+      - name: Verify built debug manifest identifiers and backup flags
+        run: |
+          BT=$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)
+          APK=mobile/build/app/outputs/flutter-apk/app-debug.apk
+          "${BT}/aapt2" dump badging "${APK}" | grep -E -i "^package:|sdkVersion"
+          "${BT}/aapt2" dump xmltree --file AndroidManifest.xml "${APK}" | grep -E "allowBackup|fullBackupContent|dataExtractionRules"
+
+      # The generated release buildType is signed with the debug key (flutter create default);
+      # this validates the release manifest only and is NOT a production-signed build.
+      - name: Build Android release APK
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          LOG="${RUNNER_TEMP}/build-release.log"
+          for attempt in 1 2 3; do
+            if flutter build apk --release 2>&1 | tee "${LOG}"; then exit 0; fi
+            # Retry ONLY when the log proves an HTTP 429 from a dependency host; any other
+            # failure (config, compile, unrelated resolution, checksum mismatch) fails at once.
+            if ! grep -q "Received status code 429" "${LOG}"; then
+              echo "Non-retryable build failure (no HTTP 429 in log)"; exit 1
+            fi
+            echo "HTTP 429 from a dependency host; attempt ${attempt} of 3"; sleep $((attempt * 60))
+          done
+          exit 1
+
+      - name: Verify release APK has INTERNET permission, identifiers and backup flags
+        run: |
+          BT=$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)
+          APK=mobile/build/app/outputs/flutter-apk/app-release.apk
+          "${BT}/aapt2" dump badging "${APK}" | grep -E -i "^package:|sdkVersion|uses-permission"
+          "${BT}/aapt2" dump permissions "${APK}" | tee /dev/stderr | grep -q "android.permission.INTERNET"
+          "${BT}/aapt2" dump xmltree --file AndroidManifest.xml "${APK}" | grep -E "allowBackup|fullBackupContent|dataExtractionRules"
