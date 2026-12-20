@@ -112,6 +112,15 @@ jobs:
         working-directory: mobile
         run: flutter gen-l10n
 
+      - name: Verify pinned Gradle wrapper checksum against the official distribution
+        run: |
+          set -o pipefail
+          URL=$(sed -n 's/^distributionUrl=//p' mobile/android/gradle/wrapper/gradle-wrapper.properties | sed 's#\\:#:#')
+          SUM=$(sed -n 's/^distributionSha256Sum=//p' mobile/android/gradle/wrapper/gradle-wrapper.properties)
+          echo "distribution: ${URL}"
+          test -n "${URL}" && test -n "${SUM}"
+          curl -fsSL "${URL}" | sha256sum | awk -v want="${SUM}" '{ if ($1 == want) { print "checksum OK: " $1; exit 0 } else { print "checksum MISMATCH: " $1 " != " want; exit 1 } }'
+
       - name: Build Android debug APK
         working-directory: mobile
         # Maven Central/Gradle plugin portal occasionally answer HTTP 429 to shared runner IPs;
