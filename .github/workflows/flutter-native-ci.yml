@@ -89,6 +89,12 @@ jobs:
       - name: Add Flutter SDK to PATH
         run: echo "${GITHUB_WORKSPACE}/.flutter-sdk/bin" >> "${GITHUB_PATH}"
 
+      - name: Use the runner's preinstalled JDK 17 (Gradle 8.14 / Kotlin 2.2 do not support the default JDK 25)
+        run: |
+          test -d "${JAVA_HOME_17_X64}"
+          echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "${GITHUB_ENV}"
+          echo "${JAVA_HOME_17_X64}/bin" >> "${GITHUB_PATH}"
+
       - name: Toolchain versions
         run: |
           flutter --version
