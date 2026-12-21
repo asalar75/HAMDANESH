@@ -21,6 +21,7 @@
   "errorUnauthenticated": "Your session ended; please sign in again.",
   "errorNetwork": "Could not connect.",
   "errorGeneric": "Something went wrong.",
+  "errorSessionCleanup": "Your session was closed on this device, but secure cleanup could not be confirmed. Please sign in again and report it if this repeats.",
   "phoneDigitsHint": "{count, plural, other{{count} digits}}",
   "@phoneDigitsHint": {"placeholders": {"count": {"type": "int"}}}
 }

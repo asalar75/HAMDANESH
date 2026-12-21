@@ -1,0 +1,175 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hamdanesh/core/auth/token_store.dart';
+import 'package:hamdanesh/core/network/api_client.dart';
+import 'package:hamdanesh/core/network/api_exception.dart';
+import 'package:hamdanesh/core/network/transport.dart';
+
+HttpApiClient make(Transport t, TokenStore s, {SessionEndedCallback? onEnded}) => HttpApiClient(
+    baseUrl: Uri.parse('http://test.invalid'),
+    tokens: s,
+    transport: t,
+    acceptLanguage: () => 'fa',
+    timeout: const Duration(seconds: 5),
+    getRetryDelay: Duration.zero,
+    onSessionEnded: onEnded);
+
+RawResponse ok(Object data) => RawResponse(200, jsonEncode({'data': data}));
+const expired = RawResponse(401, '{"error":{"code":"token_expired"}}');
+const rejected = RawResponse(401, '{"error":{"code":"invalid_refresh_token"}}');
+
+bool isRefresh(RawRequest r) => r.uri.path.endsWith('/auth/token/refresh');
+
+/// TokenStore که `clear()` آن شکست می‌خورد (پاک‌سازی امن تأیید نمی‌شود).
+class ClearFailsStore extends InMemoryTokenStore {
+  @override
+  Future<void> clear() async {
+    await super.clear();
+    throw StateError('Secure token cleanup failed');
+  }
+}
+
+void main() {
+  test('C3 race: logout while refresh is in flight => late refresh does not re-save tokens',
+      () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    final refreshStarted = Completer<void>();
+    final release = Completer<RawResponse>();
+    final c = make((r) async {
+      if (isRefresh(r)) {
+        refreshStarted.complete();
+        return release.future;
+      }
+      return expired;
+    }, store);
+
+    final request = c.get('/a');
+    final outcome = expectLater(request, throwsA(isA<ApiException>()));
+    await refreshStarted.future; // refresh در پرواز است
+    await store.clear(); // logout
+    release.complete(ok({'access_token': 'new', 'refresh_token': 'r2', 'expires_in': 900}));
+
+    await outcome;
+    expect(store.accessToken, isNull);
+    expect(store.refreshToken, isNull);
+  });
+
+  test('C3 order 2: refresh completes first, logout afterwards => signed out', () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    final c = make((r) async {
+      if (isRefresh(r)) {
+        return ok({'access_token': 'new', 'refresh_token': 'r2', 'expires_in': 900});
+      }
+      return r.headers['Authorization'] == 'Bearer new' ? ok({'k': 1}) : expired;
+    }, store);
+    await c.get('/a');
+    expect(store.accessToken, 'new');
+    await store.clear();
+    expect(store.accessToken, isNull);
+    expect(store.refreshToken, isNull);
+  });
+
+  test('C3: clear() failure after definitive refresh rejection is a session error, not network_error',
+      () async {
+    final store = ClearFailsStore();
+    await store.save(access: 'old', refresh: 'r1');
+    var refreshCalls = 0;
+    bool? cleanupFlag;
+    final c = make((r) async {
+      if (isRefresh(r)) {
+        refreshCalls++;
+        return rejected;
+      }
+      return expired;
+    }, store, onEnded: ({required bool cleanupFailed}) => cleanupFlag = cleanupFailed);
+
+    await expectLater(c.get('/a'), throwsA(isA<SessionCleanupException>()));
+    expect(refreshCalls, 1); // retry شبکه‌ای انجام نشد
+    expect(cleanupFlag, isTrue);
+    expect(store.accessToken, isNull); // حافظه پاک است (fail-closed)
+  });
+
+  test('C3: save() cleanup failure during refresh surfaces SessionCleanupException', () async {
+    final seeded = _Seeded(access: 'old', refresh: 'r1');
+    bool? cleanupFlag;
+    final c = make((r) async {
+      if (isRefresh(r)) {
+        return ok({'access_token': 'new', 'refresh_token': 'r2', 'expires_in': 900});
+      }
+      return expired;
+    }, seeded, onEnded: ({required bool cleanupFailed}) => cleanupFlag = cleanupFailed);
+
+    await expectLater(c.get('/a'), throwsA(isA<SessionCleanupException>()));
+    expect(cleanupFlag, isTrue);
+    expect(seeded.accessToken, isNull);
+  });
+
+  test('C2: definitive refresh rejection notifies the UI callback (cleanupFailed=false)', () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    final calls = <bool>[];
+    final c = make((r) async => isRefresh(r) ? rejected : expired, store,
+        onEnded: ({required bool cleanupFailed}) => calls.add(cleanupFailed));
+    await expectLater(c.get('/a'), throwsA(isA<ApiException>()));
+    expect(calls, [false]);
+    expect(store.refreshToken, isNull);
+  });
+
+  test('C2: refresh network failure does NOT notify session end and keeps tokens', () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    var notified = false;
+    final c = make((r) async {
+      if (isRefresh(r)) throw Exception('offline');
+      return expired;
+    }, store, onEnded: ({required bool cleanupFailed}) => notified = true);
+    await expectLater(c.get('/a'), throwsA(isA<ApiException>()));
+    expect(notified, isFalse);
+    expect(store.refreshToken, 'r1');
+  });
+
+  test('regression: successful refresh still saves rotated tokens and retries once', () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    var calls = 0;
+    final c = make((r) async {
+      calls++;
+      if (isRefresh(r)) {
+        return ok({'access_token': 'new', 'refresh_token': 'r2', 'expires_in': 900});
+      }
+      return r.headers['Authorization'] == 'Bearer new' ? ok({'k': 1}) : expired;
+    }, store);
+    expect(await c.get('/a'), {'k': 1});
+    expect(calls, 3);
+    expect(store.refreshToken, 'r2');
+  });
+}
+
+/// TokenStore با مقدار اولیه که `save()` آن شکست پاک‌سازی می‌دهد.
+class _Seeded implements TokenStore {
+  _Seeded({required String access, required String refresh})
+      : _a = access,
+        _r = refresh;
+  String? _a;
+  String? _r;
+  @override
+  String? get accessToken => _a;
+  @override
+  String? get refreshToken => _r;
+  @override
+  Future<void> save({required String access, required String refresh}) async {
+    _a = null;
+    _r = null;
+    throw StateError('Secure token cleanup failed');
+  }
+
+  @override
+  Future<void> clear() async {
+    _a = null;
+    _r = null;
+  }
+}

@@ -1,4 +1,5 @@
 import '../l10n/app_localizations.dart';
+import 'auth/token_store.dart';
 import 'network/api_exception.dart';
 
 /// پیام کاربر از `error.code` + ARB؛ `message` سرور فقط fallback آخر (P-16).
@@ -23,5 +24,6 @@ String errorText(AppLocalizations l, Object error) {
         return error.message ?? l.errorGeneric;
     }
   }
+  if (error is SessionCleanupException) return l.errorSessionCleanup;
   return l.errorGeneric;
 }

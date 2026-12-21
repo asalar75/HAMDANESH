@@ -3,8 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/locale/locale_controller.dart';
-import '../features/auth/presentation/login_page.dart';
 import '../l10n/app_localizations.dart';
+import 'session_gate.dart';
 import 'theme.dart';
 
 class HamDaneshApp extends ConsumerWidget {
@@ -26,7 +26,7 @@ class HamDaneshApp extends ConsumerWidget {
       ],
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      home: home ?? const LoginPage(),
+      home: home ?? const SessionGate(),
     );
   }
 }

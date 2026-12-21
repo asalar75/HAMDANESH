@@ -6,6 +6,7 @@ import '../core/network/api_client.dart';
 import '../core/network/transport.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/profile/data/profile_repository.dart';
+import 'session.dart';
 
 /// آدرس پایه از `--dart-define=API_BASE_URL=...` (بدون مقدار واقعی در مخزن).
 const _baseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
@@ -14,11 +15,17 @@ const _useFakeOtp = bool.fromEnvironment('USE_FAKE_OTP', defaultValue: false);
 
 final tokenStoreProvider = Provider<TokenStore>((_) => InMemoryTokenStore());
 
+/// انتقال شبکه؛ برای تست قابل override است (پیش‌فرض `dart:io` تا تعیین تکلیف P-31).
+final transportProvider = Provider<Transport>((_) => ioTransport());
+
 final apiClientProvider = Provider<ApiClient>((ref) => HttpApiClient(
       baseUrl: Uri.parse(_baseUrl),
       tokens: ref.watch(tokenStoreProvider),
-      transport: ioTransport(),
+      transport: ref.watch(transportProvider),
       acceptLanguage: () => ref.read(localeProvider).languageCode,
+      // پایان قطعی نشست (رد refresh) باید در UI دیده شود (C2).
+      onSessionEnded: ({required bool cleanupFailed}) =>
+          ref.read(sessionProvider.notifier).sessionEnded(cleanupFailed: cleanupFailed),
     ));
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
