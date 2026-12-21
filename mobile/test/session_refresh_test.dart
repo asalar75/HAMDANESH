@@ -136,6 +136,72 @@ void main() {
     expect(notified, isFalse);
   });
 
+  test('session replacement: late SUCCESSFUL refresh of session A never overwrites session B',
+      () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'oldA', refresh: 'rA');
+    final refreshStarted = Completer<void>();
+    final release = Completer<RawResponse>();
+    var notified = false;
+    final c = make((r) async {
+      if (isRefresh(r)) {
+        refreshStarted.complete();
+        return release.future;
+      }
+      return expired;
+    }, store, onEnded: ({required bool cleanupFailed}) => notified = true);
+
+    final outcome = expectLater(c.get('/a'), throwsA(isA<ApiException>()));
+    await refreshStarted.future;
+    await store.clear(); // logout A
+    await store.save(access: 'A2', refresh: 'R2'); // نشست B
+    release.complete(ok({'access_token': 'newA', 'refresh_token': 'rA2', 'expires_in': 900}));
+
+    await outcome;
+    expect(store.accessToken, 'A2');
+    expect(store.refreshToken, 'R2'); // توکن‌های A هرگز ذخیره نشدند
+    expect(notified, isFalse);
+  });
+
+  test('request isolation at session boundary (R4): B request awaits A refresh, gets one extra 401, '
+      'no A token leaks to B', () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'oldA', refresh: 'rA');
+    final refreshStarted = Completer<void>();
+    final release = Completer<RawResponse>();
+    final bServed = Completer<void>();
+    final authHeaders = <String?>[];
+    var refreshCalls = 0;
+    final c = make((r) async {
+      if (isRefresh(r)) {
+        refreshCalls++;
+        refreshStarted.complete();
+        return release.future;
+      }
+      authHeaders.add(r.headers['Authorization']);
+      if (r.uri.path == '/b' && !bServed.isCompleted) bServed.complete();
+      return expired;
+    }, store);
+
+    final aOutcome = expectLater(c.get('/a'), throwsA(isA<ApiException>()));
+    await refreshStarted.future;
+    await store.clear();
+    await store.save(access: 'A2', refresh: 'R2'); // نشست B
+    final bRequest = c.get('/b');
+    final bOutcome = expectLater(
+        bRequest, throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)));
+    await bServed.future;
+    await Future<void>.delayed(Duration.zero); // ۴۰۱ مصرف و به refresh در پرواز پیوست می‌شود
+    release.complete(ok({'access_token': 'newA', 'refresh_token': 'rA2', 'expires_in': 900}));
+
+    await aOutcome;
+    await bOutcome;
+    expect(refreshCalls, 1); // refresh تک‌پروازی A برای B دوباره استفاده شد (R4)
+    expect(store.accessToken, 'A2');
+    expect(store.refreshToken, 'R2');
+    expect(authHeaders.contains('Bearer newA'), isFalse); // توکن A به B نشت نکرد
+  });
+
   test('C2: definitive refresh rejection notifies the UI callback (cleanupFailed=false)', () async {
     final store = InMemoryTokenStore();
     await store.save(access: 'old', refresh: 'r1');

@@ -152,6 +152,26 @@ void main() {
     expect(store.refreshToken, isNull);
   });
 
+  testWidgets('C1: 5xx at startup keeps the session; manual retry then succeeds', (t) async {
+    final store = await seeded();
+    var fail = true;
+    final api = FakeApi(() async {
+      if (fail) throw const ApiException(status: 503, code: 'unavailable');
+      return profileJson;
+    });
+    await t.pumpWidget(app(store, api: api));
+    await t.pumpAndSettle();
+    expect(find.text('ورود با موبایل'), findsNothing);
+    expect(find.text('تلاش دوباره'), findsOneWidget);
+    expect(store.refreshToken, 'R');
+
+    fail = false;
+    await t.tap(find.text('تلاش دوباره'));
+    await t.pumpAndSettle();
+    expect(find.text('کاربر آزمایشی'), findsOneWidget);
+    expect(find.text('ورود با موبایل'), findsNothing);
+  });
+
   testWidgets('C1: unknown (non-API) error at startup does not wipe a possibly valid session',
       (t) async {
     final store = await seeded();
