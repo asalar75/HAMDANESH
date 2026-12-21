@@ -7,6 +7,10 @@ import 'transport.dart';
 
 typedef Json = Map<String, dynamic>;
 
+/// اعلان پایان قطعی نشست (رد refresh با ۴۰۱/۴۰۳ یا شکست ذخیره/پاک‌سازی امن) به لایهٔ UI.
+/// [cleanupFailed]: پاک‌سازی ذخیرهٔ امن تأیید نشده است.
+typedef SessionEndedCallback = void Function({required bool cleanupFailed});
+
 abstract class ApiClient {
   Future<Json> get(String path, {CancelToken? cancel});
   Future<Json> post(String path, Json body, {bool auth = true, CancelToken? cancel});
@@ -26,6 +30,7 @@ class HttpApiClient implements ApiClient {
     required this.acceptLanguage,
     this.timeout = const Duration(seconds: 15),
     this.getRetryDelay = const Duration(milliseconds: 400),
+    this.onSessionEnded,
   });
 
   final Uri baseUrl;
@@ -34,6 +39,7 @@ class HttpApiClient implements ApiClient {
   final String Function() acceptLanguage;
   final Duration timeout;
   final Duration getRetryDelay;
+  final SessionEndedCallback? onSessionEnded;
 
   final Map<String, _Shared> _inflightGets = {};
   Future<bool>? _refreshing;
@@ -146,6 +152,8 @@ class HttpApiClient implements ApiClient {
         rethrow;
       } on CancelledException {
         rethrow;
+      } on SessionCleanupException {
+        rethrow; // خطای پاک‌سازی نشست؛ هرگز به network_error تبدیل نمی‌شود
       } catch (_) {
         if (abort?.isAborted ?? false) throw const CancelledException();
         if (retryOnNetwork && attempts == 1) {
@@ -193,6 +201,7 @@ class HttpApiClient implements ApiClient {
   Future<bool> _doRefresh() async {
     final rt = tokens.refreshToken;
     if (rt == null) return false;
+    final Json data;
     try {
       final resp = await _attempt(
           RawRequest(
@@ -202,17 +211,45 @@ class HttpApiClient implements ApiClient {
             jsonEncode({'refresh_token': rt}),
           ),
           null);
-      final data = _decode(resp);
+      data = _decode(resp);
+    } on ApiException catch (e) {
+      // رد قطعی refresh (۴۰۱/۴۰۳) ⇒ نشست پایان یافته. سایر خطاها (مثلاً ۵xx) ⇒ توکن‌ها حفظ می‌شوند.
+      // فقط اگر نشست هنوز همان نشستِ شروع‌کنندهٔ refresh است؛ در غیر این صورت (logout + ورود
+      // دوباره در زمان پرواز) رد دیررس نباید نشست جدید را پاک کند.
+      if ((e.status == 401 || e.status == 403) && tokens.refreshToken == rt) await _endSession();
+      return false;
+    } catch (_) {
+      return false; // خطای شبکه/timeout: توکن‌ها حفظ می‌شوند
+    }
+
+    // logout/ورود دیگر در زمان پرواز refresh رخ داده: پاسخ دیررس نباید نشست را زنده کند.
+    if (tokens.refreshToken != rt) return false;
+    try {
       await tokens.save(
           access: data['access_token'] as String, refresh: data['refresh_token'] as String);
       return true;
-    } on ApiException catch (e) {
-      // رد قطعی refresh (۴۰۱/۴۰۳) ⇒ نشست پایان یافته. خطای شبکه ⇒ توکن‌ها حفظ می‌شوند.
-      if (e.status == 401 || e.status == 403) await tokens.clear();
+    } on SessionSupersededException {
       return false;
-    } catch (_) {
+    } on TypeError {
+      return false; // پاسخ refresh ناقص؛ توکن‌ها دست‌نخورده‌اند
+    } catch (e) {
+      // ذخیره شکست خورد؛ store نشست را در حافظه پاک کرده است ⇒ پایان نشست قابل مشاهده.
+      final cleanupFailed = e is StateError;
+      onSessionEnded?.call(cleanupFailed: cleanupFailed);
+      if (cleanupFailed) throw const SessionCleanupException();
       return false;
     }
+  }
+
+  /// پایان قطعی نشست: پاک‌سازی امن، سپس اعلان به UI. شکست پاک‌سازی با نوع امن منتقل می‌شود.
+  Future<void> _endSession() async {
+    try {
+      await tokens.clear();
+    } catch (_) {
+      onSessionEnded?.call(cleanupFailed: true);
+      throw const SessionCleanupException();
+    }
+    onSessionEnded?.call(cleanupFailed: false);
   }
 }
 

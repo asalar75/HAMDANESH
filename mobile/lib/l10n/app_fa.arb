@@ -21,6 +21,7 @@
   "errorUnauthenticated": "نشست شما پایان یافته؛ دوباره وارد شوید.",
   "errorNetwork": "اتصال برقرار نشد.",
   "errorGeneric": "خطایی رخ داد.",
+  "errorSessionCleanup": "نشست روی این دستگاه بسته شد، اما پاک‌سازی امن اطلاعات نشست تأیید نشد. دوباره وارد شوید و در صورت تکرار گزارش دهید.",
   "phoneDigitsHint": "{count, plural, other{{count} رقم}}",
   "@phoneDigitsHint": {"placeholders": {"count": {"type": "int"}}}
 }

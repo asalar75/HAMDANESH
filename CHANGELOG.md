@@ -3,6 +3,7 @@
 قالب بر پایهٔ [Keep a Changelog](https://keepachangelog.com/) است. تاریخ‌ها به‌صورت UTC/میلادی ثبت می‌شوند.
 
 ## [Unreleased]
+- M2.7 اصلاح C1–C3 (ممیزی PR #20، کامنت 7899066362؛ شاخهٔ `hamdanesh-phase-02-m2.7-session-fixes`، Draft وابسته به #20): دروازهٔ نشست (`SessionGate`/`SessionController`) برای بازیابی نشست پس از restart با اعتبارسنجی `GET /me` (خطای شبکه ≠ logout)؛ logout با await و نمایش خطای پاک‌سازی؛ رد قطعی refresh به UI منعکس می‌شود؛ `SessionCleanupException` (جدا از `network_error`)؛ بستن race «logout در زمان refresh در پرواز» با epoch + صف در `SecureTokenStore` و مقایسهٔ refresh-token در `ApiClient`؛ `retry` خودکار Riverpod 3 برای `profileProvider` خاموش شد. تست‌های جدید نوشته شد؛ **اجرای Flutter در این محیط ممکن نبود ⇒ NOT RUN** (ر.ک. گزارش Issue #18).
 - P-30: hardened secure-token cleanup so access/refresh deletions are attempted independently; native cleanup failure is surfaced without leaking platform errors, and startup fails closed if cleanup cannot be confirmed. Added tests for both deletion-failure paths and startup fail-closed behavior.
 - Flutter CI (PR #22) now validates the latest P-30 code: Flutter 3.38.5 / Dart 3.10.4, analyze clean, 33 tests passed and one golden test skipped. — M2.7 (پیش‌نویس)
 - افزودن اسکلت `mobile/` (Flutter، Riverpod، fa/en ARB، OTP ساختگی، `/me`) با CI اختصاصی Flutter (P-32): analyze بدون مشکل، ۳۱ تست موفق + ۱ golden skip.

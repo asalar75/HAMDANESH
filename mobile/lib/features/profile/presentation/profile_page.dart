@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/providers.dart';
+import '../../../app/session.dart';
 import '../../../core/error_text.dart';
 import '../../../l10n/app_localizations.dart';
 import 'profile_controller.dart';
@@ -21,7 +21,9 @@ class ProfilePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l.profileTitle), actions: [
         TextButton(
-            onPressed: () => ref.read(authRepositoryProvider).signOut(), child: Text(l.logout)),
+            // await داخل کنترلر؛ خطای پاک‌سازی در state نشست دیده می‌شود (نه unhandled).
+            onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+            child: Text(l.logout)),
       ]),
       body: ListView.builder( // PERF-21: lazy
         padding: const EdgeInsets.all(16),

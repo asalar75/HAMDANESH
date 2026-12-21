@@ -38,4 +38,9 @@ class ProfileController extends AsyncNotifier<Profile> {
   }
 }
 
-final profileProvider = AsyncNotifierProvider<ProfileController, Profile>(ProfileController.new);
+/// Riverpod 3 به‌طور پیش‌فرض providerهای ناموفق را تا ۱۰ بار خودکار retry می‌کند؛ برای `/me`
+/// ممنوع است: ۴۰۱ باید فوراً به دروازهٔ نشست برسد و خطا باید با «تلاش دوباره» دستی دیده شود.
+final profileProvider = AsyncNotifierProvider<ProfileController, Profile>(
+  ProfileController.new,
+  retry: (retryCount, error) => null,
+);

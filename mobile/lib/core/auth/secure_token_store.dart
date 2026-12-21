@@ -14,6 +14,18 @@ class SecureTokenStore implements TokenStore {
   String? _a;
   String? _r;
 
+  /// نسل نشست: با هر `clear()` زیاد می‌شود؛ `save()` که پیش از آن شروع شده پس از پایان
+  /// دیگر نشست را زنده نمی‌کند (logout در برابر refresh دیررس).
+  int _epoch = 0;
+  Future<void> _tail = Future<void>.value();
+
+  /// عملیات ذخیره/حذف پشت‌سرهم اجرا می‌شوند تا نوشتن قدیمی پس از حذف جدید فرا نرسد.
+  Future<T> _enqueue<T>(Future<T> Function() op) {
+    final result = _tail.then((_) => op());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   /// بارگذاری اولیه (پس از kill/restart). هر خطای خواندن (مثلاً کلید Keystore باطل پس از
   /// restore/backup) ⇒ نشست نامعتبر؛ مقادیر ناقص پاک می‌شود و کاربر باید دوباره وارد شود.
   static Future<SecureTokenStore> create(SecureKeyValue kv) async {
@@ -53,7 +65,13 @@ class SecureTokenStore implements TokenStore {
   String? get refreshToken => _r;
 
   @override
-  Future<void> save({required String access, required String refresh}) async {
+  Future<void> save({required String access, required String refresh}) {
+    final epoch = _epoch;
+    return _enqueue(() => _doSave(access, refresh, epoch));
+  }
+
+  Future<void> _doSave(String access, String refresh, int epoch) async {
+    if (epoch != _epoch) throw const SessionSupersededException();
     try {
       await _kv.write(accessKey, access);
       await _kv.write(refreshKey, refresh);
@@ -68,15 +86,18 @@ class SecureTokenStore implements TokenStore {
       }
       rethrow;
     }
+    // clear() هم‌زمان اجرا شد: حذف صف‌شدهٔ آن بلافاصله پس از این می‌آید؛ نشست زنده نمی‌شود.
+    if (epoch != _epoch) throw const SessionSupersededException();
     _a = access;
     _r = refresh;
   }
 
   @override
-  Future<void> clear() async {
+  Future<void> clear() {
+    _epoch++;
     _a = null; // ابتدا حافظه؛ حتی اگر حذف native خطا دهد، توکن دیگر استفاده نمی‌شود
     _r = null;
-    await _wipe();
+    return _enqueue(_wipe);
   }
 
   Future<void> _wipe() async {

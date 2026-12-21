@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/session.dart';
 import '../../../core/error_text.dart';
 import '../../../core/locale/locale_controller.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../profile/presentation/profile_page.dart';
 import '../domain/auth_models.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -48,6 +48,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final repo = ref.watch(authRepositoryProvider);
+    final cleanupFailed = ref.watch(sessionProvider.select((s) => s.cleanupFailed));
     return Scaffold(
       appBar: AppBar(title: Text(l.loginTitle), actions: [
         TextButton(
@@ -86,16 +87,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 onPressed: _busy
                     ? null
                     : () => _run(() async {
-                          final nav = Navigator.of(context); // پیش از await
                           await repo.verifyOtp(
                               challengeId: _challenge!.challengeId, code: _code.text.trim());
-                          if (!context.mounted) return;
-                          await nav.pushReplacement(
-                              MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
+                          // دروازهٔ نشست صفحهٔ بعد را تعیین می‌کند.
+                          ref.read(sessionProvider.notifier).signedIn();
                         }),
                 child: Text(l.verifyOtp)),
           ],
           if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: LinearProgressIndicator()),
+          if (cleanupFailed)
+            Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(l.errorSessionCleanup,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error))),
           if (_error != null)
             Padding(
                 padding: const EdgeInsets.only(top: 16),
