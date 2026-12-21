@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/auth/token_store.dart';
 import '../core/network/api_exception.dart';
 import '../features/profile/presentation/profile_controller.dart';
 import 'providers.dart';
@@ -47,10 +48,15 @@ class SessionController extends Notifier<SessionState> {
       } else {
         state = const SessionState(SessionStatus.signedIn); // آفلاین/۵xx: logout نیست
       }
-    } catch (_) {
+    } on SessionCleanupException {
+      // پاک‌سازی ناموفق (کلاینت حافظه را پاک کرده و قبلاً اعلان داده است): fail-closed.
       if (_disposed || state.status != SessionStatus.checking) return;
-      // خطای پاک‌سازی/نشست یا نامشخص: fail-closed؛ توکن در حافظه باقی نمی‌ماند.
-      await _clearAndEnd();
+      sessionEnded(cleanupFailed: true);
+    } catch (_) {
+      // خطای نامشخص (مثلاً پاسخ نامعتبر سرور): نشست احتمالاً معتبر را پاک نمی‌کنیم؛
+      // صفحهٔ پروفایل خطای عمومی و «تلاش دوباره» را نشان می‌دهد.
+      if (_disposed || state.status != SessionStatus.checking) return;
+      state = const SessionState(SessionStatus.signedIn);
     }
   }
 

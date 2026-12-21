@@ -214,7 +214,9 @@ class HttpApiClient implements ApiClient {
       data = _decode(resp);
     } on ApiException catch (e) {
       // رد قطعی refresh (۴۰۱/۴۰۳) ⇒ نشست پایان یافته. سایر خطاها (مثلاً ۵xx) ⇒ توکن‌ها حفظ می‌شوند.
-      if (e.status == 401 || e.status == 403) await _endSession();
+      // فقط اگر نشست هنوز همان نشستِ شروع‌کنندهٔ refresh است؛ در غیر این صورت (logout + ورود
+      // دوباره در زمان پرواز) رد دیررس نباید نشست جدید را پاک کند.
+      if ((e.status == 401 || e.status == 403) && tokens.refreshToken == rt) await _endSession();
       return false;
     } catch (_) {
       return false; // خطای شبکه/timeout: توکن‌ها حفظ می‌شوند

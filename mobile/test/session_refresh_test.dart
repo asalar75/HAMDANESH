@@ -108,6 +108,34 @@ void main() {
     expect(seeded.accessToken, isNull);
   });
 
+  test('C3: stale refresh rejection after logout + NEW login does not clear the new session',
+      () async {
+    final store = InMemoryTokenStore();
+    await store.save(access: 'old', refresh: 'r1');
+    final refreshStarted = Completer<void>();
+    final release = Completer<RawResponse>();
+    var notified = false;
+    final c = make((r) async {
+      if (isRefresh(r)) {
+        refreshStarted.complete();
+        return release.future;
+      }
+      return expired;
+    }, store, onEnded: ({required bool cleanupFailed}) => notified = true);
+
+    final request = c.get('/a');
+    final outcome = expectLater(request, throwsA(isA<ApiException>()));
+    await refreshStarted.future;
+    await store.clear(); // logout
+    await store.save(access: 'A2', refresh: 'R2'); // ورود دوباره (نشست جدید)
+    release.complete(rejected); // رد دیررس refresh قدیمی
+
+    await outcome;
+    expect(store.accessToken, 'A2');
+    expect(store.refreshToken, 'R2');
+    expect(notified, isFalse);
+  });
+
   test('C2: definitive refresh rejection notifies the UI callback (cleanupFailed=false)', () async {
     final store = InMemoryTokenStore();
     await store.save(access: 'old', refresh: 'r1');

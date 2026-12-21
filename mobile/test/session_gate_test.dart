@@ -152,12 +152,35 @@ void main() {
     expect(store.refreshToken, isNull);
   });
 
-  testWidgets('C1/C2: login after logout does not show the previous user profile', (t) async {
+  testWidgets('C1: unknown (non-API) error at startup does not wipe a possibly valid session',
+      (t) async {
     final store = await seeded();
-    await t.pumpWidget(app(store, api: FakeApi(() async => profileJson)));
+    await t.pumpWidget(app(store, api: FakeApi(() async => throw const FormatException('bad'))));
     await t.pumpAndSettle();
+    expect(find.text('ورود با موبایل'), findsNothing);
+    expect(find.text('خطایی رخ داد.'), findsOneWidget);
+    expect(store.refreshToken, 'R');
+  });
+
+  testWidgets('C1/C2: login after logout never shows the previous user profile', (t) async {
+    final store = await seeded();
+    var name = 'کاربر اول';
+    await t.pumpWidget(app(store,
+        api: FakeApi(() async => {...profileJson, 'display_name': name})));
+    await t.pumpAndSettle();
+    expect(find.text('کاربر اول'), findsOneWidget);
     await t.tap(find.text('خروج'));
     await t.pumpAndSettle();
-    expect(find.text('کاربر آزمایشی'), findsNothing);
+    expect(find.text('کاربر اول'), findsNothing);
+
+    name = 'کاربر دوم'; // کاربر دیگری وارد می‌شود
+    await t.enterText(find.byType(TextField).first, '09120000000');
+    await t.tap(find.text('دریافت کد'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '000000');
+    await t.tap(find.text('تأیید و ورود'));
+    await t.pumpAndSettle();
+    expect(find.text('کاربر دوم'), findsOneWidget);
+    expect(find.text('کاربر اول'), findsNothing);
   });
 }
