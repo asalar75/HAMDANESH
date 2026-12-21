@@ -20,6 +20,10 @@ RawResponse ok(Object data) => RawResponse(200, jsonEncode({'data': data}));
 const expired = RawResponse(401, '{"error":{"code":"token_expired"}}');
 const rejected = RawResponse(401, '{"error":{"code":"invalid_refresh_token"}}');
 
+/// سقف انتظار هر نقطهٔ هماهنگی: اگر رفتار موردنظر رخ ندهد، تست با TimeoutException (قابل‌تشخیص) شکست می‌خورد،
+/// نه با گیر کردن تا timeout کل تست.
+const waitLimit = Duration(seconds: 5);
+
 bool isRefresh(RawRequest r) => r.uri.path.endsWith('/auth/token/refresh');
 
 /// TokenStore که `clear()` آن شکست می‌خورد (پاک‌سازی امن تأیید نمی‌شود).
@@ -48,7 +52,7 @@ void main() {
 
     final request = c.get('/a');
     final outcome = expectLater(request, throwsA(isA<ApiException>()));
-    await refreshStarted.future; // refresh در پرواز است
+    await refreshStarted.future.timeout(waitLimit); // refresh در پرواز است
     await store.clear(); // logout
     release.complete(ok({'access_token': 'new', 'refresh_token': 'r2', 'expires_in': 900}));
 
@@ -125,7 +129,7 @@ void main() {
 
     final request = c.get('/a');
     final outcome = expectLater(request, throwsA(isA<ApiException>()));
-    await refreshStarted.future;
+    await refreshStarted.future.timeout(waitLimit);
     await store.clear(); // logout
     await store.save(access: 'A2', refresh: 'R2'); // ورود دوباره (نشست جدید)
     release.complete(rejected); // رد دیررس refresh قدیمی
@@ -152,7 +156,7 @@ void main() {
     }, store, onEnded: ({required bool cleanupFailed}) => notified = true);
 
     final outcome = expectLater(c.get('/a'), throwsA(isA<ApiException>()));
-    await refreshStarted.future;
+    await refreshStarted.future.timeout(waitLimit);
     await store.clear(); // logout A
     await store.save(access: 'A2', refresh: 'R2'); // نشست B
     release.complete(ok({'access_token': 'newA', 'refresh_token': 'rA2', 'expires_in': 900}));
@@ -184,13 +188,13 @@ void main() {
     }, store);
 
     final aOutcome = expectLater(c.get('/a'), throwsA(isA<ApiException>()));
-    await refreshStarted.future;
+    await refreshStarted.future.timeout(waitLimit);
     await store.clear();
     await store.save(access: 'A2', refresh: 'R2'); // نشست B
     final bRequest = c.get('/b');
     final bOutcome = expectLater(
         bRequest, throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)));
-    await bServed.future;
+    await bServed.future.timeout(waitLimit);
     await Future<void>.delayed(Duration.zero); // ۴۰۱ مصرف و به refresh در پرواز پیوست می‌شود
     release.complete(ok({'access_token': 'newA', 'refresh_token': 'rA2', 'expires_in': 900}));
 

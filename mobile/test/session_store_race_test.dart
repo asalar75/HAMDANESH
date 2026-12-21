@@ -6,6 +6,9 @@ import 'package:hamdanesh/core/auth/secure_token_store.dart';
 import 'package:hamdanesh/core/auth/token_store.dart';
 
 /// ذخیرهٔ ساختگی با کنترل قطعی: نوشتن اول تا آزادشدن [gate] معلق می‌ماند (بدون sleep).
+/// سقف انتظار نقطهٔ هماهنگی (شکست قابل‌تشخیص به‌جای گیر کردن).
+const waitLimit = Duration(seconds: 5);
+
 class GatedKv implements SecureKeyValue {
   final Map<String, String> data = {};
   Completer<void>? gate;
@@ -38,7 +41,7 @@ void main() {
 
     final saving = s.save(access: 'A-late', refresh: 'R-late');
     final savingResult = expectLater(saving, throwsA(isA<SessionSupersededException>()));
-    await kv.firstWriteStarted.future; // save در میانهٔ نوشتن است
+    await kv.firstWriteStarted.future.timeout(waitLimit); // save در میانهٔ نوشتن است
     final clearing = s.clear(); // logout هم‌زمان
     kv.gate!.complete();
 
@@ -65,7 +68,7 @@ void main() {
 
     final oldSave = s.save(access: 'A-old', refresh: 'R-old');
     final oldResult = expectLater(oldSave, throwsA(isA<SessionSupersededException>()));
-    await kv.firstWriteStarted.future;
+    await kv.firstWriteStarted.future.timeout(waitLimit);
     final clearing = s.clear();
     final newSave = s.save(access: 'A-new', refresh: 'R-new'); // ورود دوباره
     kv.gate!.complete();
